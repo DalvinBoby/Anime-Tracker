@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Anime Clock</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#08090d;--panel:#0f1118;--panel2:#161923;
+  --border:#1f2937;--border2:#2d3748;
+  --red:#ff3d5a;--red2:#cc2d45;
+  --gold:#fbbf24;--green:#34d399;--blue:#38bdf8;
+  --text:#e2e8f0;--muted:#64748b;--muted2:#94a3b8;
+  --mono:'IBM Plex Mono',monospace;--display:'Bebas Neue',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--mono);min-height:100vh;padding:0 0 5rem;}
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.06) 3px,rgba(0,0,0,0.06) 4px);pointer-events:none;z-index:9999;}
+
+.topbar{background:var(--panel);border-bottom:1px solid var(--border);padding:.85rem 1.4rem;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;backdrop-filter:blur(10px);}
+.logo{font-family:var(--display);font-size:1.6rem;letter-spacing:.08em;color:var(--red);}
+.logo span{color:var(--text);font-size:1rem;margin-left:.3rem;}
+.topbar-right{display:flex;align-items:center;gap:.5rem;}
+.wl-count{font-size:.65rem;color:var(--muted);background:var(--panel2);border:1px solid var(--border);border-radius:5px;padding:.25rem .6rem;}
+.wl-count.has{color:var(--green);border-color:rgba(52,211,153,.3);}
+
+.total-banner{background:linear-gradient(135deg,#12080f,#0d0d1a);border-bottom:1px solid rgba(255,61,90,.15);padding:1.1rem 1.4rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;}
+.total-label{font-size:.58rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:.1rem;}
+.total-time{font-family:var(--display);font-size:2.8rem;letter-spacing:.05em;line-height:1;color:var(--red);}
+.total-time .unit{font-size:1.1rem;color:var(--muted2);}
+.total-sub{font-size:.65rem;color:var(--muted);margin-top:.25rem;}
+.speed-chips{display:flex;gap:.7rem;flex-wrap:wrap;}
+.sc{background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:.45rem .8rem;min-width:72px;text-align:center;}
+.sc .sc-l{font-size:.52rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
+.sc .sc-t{font-family:var(--display);font-size:1.2rem;}
+.sc.s1 .sc-t{color:var(--blue);}
+.sc.s15 .sc-t{color:var(--gold);}
+.sc.s27 .sc-t{color:var(--green);}
+
+.controls{padding:.85rem 1.4rem;background:var(--panel);border-bottom:1px solid var(--border);display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;}
+.btn{border:none;border-radius:7px;font-family:var(--mono);font-weight:600;font-size:.75rem;padding:.5rem 1rem;cursor:pointer;letter-spacing:.04em;transition:all .15s;display:flex;align-items:center;gap:.35rem;}
+.btn-primary{background:var(--red);color:#fff;}
+.btn-primary:hover{background:var(--red2);box-shadow:0 3px 16px rgba(255,61,90,.3);}
+.btn-primary:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;}
+.btn-ghost{background:none;color:var(--muted2);border:1px solid var(--border);}
+.btn-ghost:hover{border-color:var(--border2);color:var(--text);}
+.status-txt{font-size:.67rem;color:var(--muted);flex:1;min-width:0;}
+
+.week-nav{display:flex;align-items:center;gap:.5rem;padding:.5rem 1.4rem;background:var(--panel);border-bottom:1px solid var(--border);}
+.week-range{font-size:.72rem;color:var(--muted2);flex:1;text-align:center;letter-spacing:.03em;}
+.week-range.current{color:var(--text);}
+.date-tabs{display:flex;gap:.35rem;padding:.65rem 1.4rem;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--border);}
+.dtab{background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted2);font-family:var(--mono);font-size:.65rem;padding:.32rem .7rem;cursor:pointer;white-space:nowrap;transition:all .15s;flex-shrink:0;display:flex;align-items:center;gap:.3rem;}
+.dtab:hover{border-color:var(--border2);color:var(--text);}
+.dtab.active{background:var(--red);border-color:var(--red);color:#fff;font-weight:600;}
+.dtab .dot{width:5px;height:5px;border-radius:50%;background:var(--green);flex-shrink:0;}
+
+.shows{padding:1rem 1.4rem;display:grid;grid-template-columns:repeat(7,minmax(155px,1fr));gap:.6rem;align-items:start;overflow-x:auto;}
+.day-section{min-width:0;}
+.day-label{font-family:var(--display);font-size:1rem;letter-spacing:.07em;color:var(--muted2);border-bottom:1px solid var(--border);padding-bottom:.35rem;margin-bottom:.5rem;white-space:nowrap;}
+.day-label.today{color:var(--red);}
+.empty{font-size:.68rem;color:var(--muted);padding:1.2rem 0;text-align:center;line-height:2;}
+
+.show-card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:.6rem .65rem;margin-bottom:.4rem;display:grid;grid-template-columns:38px 1fr;gap:.5rem;align-items:start;transition:opacity .25s,border-color .2s;animation:popIn .18s ease;}
+.show-card.future{background:linear-gradient(135deg,rgba(15,17,24,.25) 0%,rgba(20,23,33,.15) 100%);border-color:rgba(31,41,55,.3);border-style:dashed;opacity:.55;}
+.show-card.future .show-title{color:var(--muted);}
+.show-card.done{opacity:.32;}
+.show-card.done .show-title{text-decoration:line-through;}
+@keyframes popIn{from{opacity:0;transform:translateX(-4px);}to{opacity:1;transform:none;}}
+.show-img{width:38px;height:54px;object-fit:cover;border-radius:4px;background:var(--panel2);flex-shrink:0;}
+.show-img-ph{width:38px;height:54px;border-radius:4px;background:var(--panel2);border:1px solid var(--border);flex-shrink:0;}
+.show-info .show-title{font-size:.72rem;font-weight:600;line-height:1.3;margin-bottom:.18rem;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;}
+.show-meta{font-size:.58rem;color:var(--muted);display:flex;gap:.3rem;align-items:center;flex-wrap:wrap;}
+.ep-badge{color:var(--muted2);}
+.min-badge{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.15);color:var(--gold);border-radius:3px;padding:1px 4px;}
+.air-time{color:var(--muted);}
+.show-controls{display:flex;align-items:center;gap:.3rem;margin-top:.3rem;flex-wrap:wrap;}
+.spd-btns{display:flex;gap:.15rem;}
+.spd{background:var(--panel2);border:1px solid var(--border);border-radius:3px;color:var(--muted2);font-family:var(--mono);font-size:.55rem;padding:.2rem .32rem;cursor:pointer;transition:all .12s;}
+.spd:hover{border-color:var(--border2);color:var(--text);}
+.spd.s1.on{background:rgba(56,189,248,.12);border-color:var(--blue);color:var(--blue);}
+.spd.s15.on{background:rgba(251,191,36,.12);border-color:var(--gold);color:var(--gold);}
+.spd.s27.on{background:rgba(52,211,153,.12);border-color:var(--green);color:var(--green);}
+.adj-time{font-family:var(--display);font-size:1rem;letter-spacing:.02em;}
+.adj-time.s1{color:var(--blue);}
+.adj-time.s15{color:var(--gold);}
+.adj-time.s27{color:var(--green);}
+.done-btn{background:none;border:1px solid var(--border);border-radius:4px;color:var(--muted);font-family:var(--mono);font-size:.55rem;padding:.2rem .38rem;cursor:pointer;transition:all .15s;margin-left:auto;}
+.done-btn:hover{border-color:var(--green);color:var(--green);}
+.show-card.done .done-btn{border-color:rgba(255,61,90,.4);color:var(--red);}
+.pin-btn{background:none;border:1px solid rgba(251,191,36,.2);border-radius:4px;color:var(--muted);font-family:var(--mono);font-size:.52rem;padding:.2rem .38rem;cursor:pointer;transition:all .15s;}
+.pin-btn:hover{border-color:var(--gold);color:var(--gold);}
+.pin-btn.on{background:rgba(251,191,36,.1);border-color:var(--gold);color:var(--gold);}
+.show-card.future.pinned{opacity:.9;border-color:rgba(251,191,36,.4);}
+
+/* MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:200;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px);}
+.modal{background:var(--panel);border:1px solid var(--border2);border-radius:14px;padding:1.5rem;width:min(500px,94vw);max-height:92vh;display:flex;flex-direction:column;gap:.9rem;}
+.modal-title{font-family:var(--display);font-size:1.7rem;letter-spacing:.06em;color:#fff;}
+.modal-desc{font-size:.7rem;color:var(--muted);line-height:1.7;}
+.modal-desc code{color:var(--gold);background:rgba(251,191,36,.08);padding:1px 5px;border-radius:3px;}
+.wl-input-row{display:flex;gap:.5rem;align-items:flex-end;}
+.wl-text{background:var(--panel2);border:1px solid var(--border);border-radius:7px;color:var(--text);font-family:var(--mono);font-size:.78rem;padding:.5rem .75rem;flex:1;outline:none;transition:border-color .2s;resize:vertical;line-height:1.7;}
+.wl-text:focus{border-color:var(--red);}
+.wl-list{background:var(--panel2);border:1px solid var(--border);border-radius:7px;padding:.5rem;overflow-y:auto;max-height:240px;display:flex;flex-direction:column;gap:.28rem;flex:1;}
+.wl-item{display:flex;align-items:center;justify-content:space-between;padding:.3rem .55rem;border-radius:5px;font-size:.73rem;background:var(--panel);border:1px solid var(--border);}
+.wl-item span{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.wl-rm{background:none;border:none;color:var(--muted);cursor:pointer;font-size:.85rem;padding:0 .2rem;flex-shrink:0;transition:color .15s;}
+.wl-rm:hover{color:var(--red);}
+.wl-empty{font-size:.7rem;color:var(--muted);text-align:center;padding:1rem;font-style:italic;}
+.wl-item.hidden-item{opacity:.4;}
+.wl-section-label{font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:.2rem .3rem .4rem;}
+.modal-btns{display:flex;gap:.6rem;}
+
+.spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:rot .55s linear infinite;flex-shrink:0;}
+@keyframes rot{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">ANIME<span>CLOCK</span></div>
+  <div class="topbar-right">
+    <span class="wl-count" id="wl-count">0 in watchlist</span>
+    <button class="btn btn-ghost" style="font-size:.68rem;padding:.32rem .65rem" onclick="openWLModal()">✎ Watchlist</button>
+  </div>
+</div>
+
+<div class="total-banner">
+  <div>
+    <div class="total-label">Remaining This Week</div>
+    <div class="total-time" id="total-disp">0<span class="unit">m</span></div>
+    <div class="total-sub" id="total-sub">Add shows to your watchlist, then fetch</div>
+  </div>
+  <div class="speed-chips">
+    <div class="sc s1"><div class="sc-l">1× time</div><div class="sc-t" id="t1">0m</div></div>
+    <div class="sc s15"><div class="sc-l">1.5× time</div><div class="sc-t" id="t15">0m</div></div>
+    <div class="sc s27"><div class="sc-l">2.7× time</div><div class="sc-t" id="t27">0m</div></div>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="btn btn-ghost" id="sync-btn" onclick="openWLModal()">⟳ Import MAL</button>
+  <button class="btn btn-primary" id="fetch-btn" onclick="fetchSchedule()">
+    <span class="spin" id="spin" style="display:none"></span>
+    <span id="fetch-label">↓ Fetch This Week</span>
+  </button>
+  <button class="btn btn-ghost" onclick="clearDone()">Clear Done</button>
+  <button class="btn btn-ghost" onclick="resetWeek()">Reset Week</button>
+  <span class="status-txt" id="status"></span>
+</div>
+
+<div class="week-nav">
+  <button class="btn btn-ghost" style="padding:.32rem .7rem;font-size:.7rem" onclick="shiftWeek(-1)">← Prev</button>
+  <span class="week-range" id="week-range"></span>
+  <button class="btn btn-ghost" style="padding:.32rem .7rem;font-size:.7rem;display:none" id="today-btn" onclick="shiftWeek(0)">Today</button>
+  <button class="btn btn-ghost" style="padding:.32rem .7rem;font-size:.7rem" onclick="shiftWeek(1)">Next →</button>
+</div>
+<div class="date-tabs" id="date-tabs"></div>
+<div class="shows" id="shows"></div>
+
+<!-- WATCHLIST MODAL -->
+<div class="modal-bg" id="wl-modal" style="display:none" onclick="if(event.target===this)closeWLModal()">
+  <div class="modal">
+    <div class="modal-title">My Watchlist</div>
+    <div style="background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:.75rem;display:flex;flex-direction:column;gap:.45rem;">
+      <div style="font-size:.62rem;color:var(--muted2);line-height:1.6">
+        <strong style="color:var(--text)">Import from MAL:</strong> go to
+        <span style="color:var(--gold)">myanimelist.net → Profile → Export Anime List</span>
+        → download the XML → paste it below.
+      </div>
+      <div class="wl-input-row">
+        <textarea class="wl-text" id="xml-input" placeholder="Paste MAL export XML here…" rows="3" style="font-size:.65rem"></textarea>
+        <button class="btn btn-primary" onclick="importMALXML()" style="align-self:flex-end">Import</button>
+      </div>
+    </div>
+    <div class="modal-desc" style="margin-top:-.2rem">
+      Or add titles manually below. Click <code>✕</code> on any MAL show to hide it from the tracker.
+    </div>
+    <div class="wl-input-row">
+      <textarea class="wl-text" id="wl-input" placeholder="Extra shows not on MAL&#10;e.g. Dungeon Meshi" rows="2"></textarea>
+      <button class="btn btn-primary" onclick="addToWatchlist()" style="align-self:flex-end">Add</button>
+    </div>
+    <div class="wl-list" id="wl-list"></div>
+    <div class="modal-btns">
+      <button class="btn btn-primary" onclick="closeWLModal()">Done</button>
+      <button class="btn btn-ghost" onclick="clearManual()">Clear Manual</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const EP_MINS     = 21;
+const ANILIST_URL = 'https://graphql.anilist.co';
+const DAY_NAMES   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+let malList   = JSON.parse(localStorage.getItem('malList')   || '[]');
+let hiddenIds = new Set(JSON.parse(localStorage.getItem('hiddenIds') || '[]'));
+let watchlist = JSON.parse(localStorage.getItem('watchlist') || '[]');
+let shows     = JSON.parse(localStorage.getItem('animeShows') || '{}');
+let weekDates  = [];
+let weekOffset = 0;
+
+// ── FUZZY MATCH ───────────────────────────────────────────
+function normalize(s) {
+  return s.toLowerCase()
+    .replace(/[:\-!?'",\.]/g,' ')
+    .replace(/\b(season|part|cour)\b/g,'')  // strip descriptor words but NOT bare numbers
+    .replace(/\b(nd|rd|th|st)\b/g,'')       // strip ordinal suffixes (2nd→2, etc.)
+    .replace(/\s+/g,' ').trim();
+}
+function fuzzyMatch(a, b) {
+  const na=normalize(a), nb=normalize(b);
+  if (na===nb) return true;
+  // Prefix check — but reject if the "extra" part is just a season number
+  const [shorter,longer] = na.length<=nb.length ? [na,nb] : [nb,na];
+  if (longer.startsWith(shorter)) {
+    const rest = longer.slice(shorter.length).trim();
+    // trailing digit(s) or roman numerals = different season → no match
+    if (/^(\d+|ii|iii|iv|v|vi)$/i.test(rest)) return false;
+    if (!rest) return true;
+  }
+  // Word-overlap fallback (≥70% of the smaller title's words appear in the other)
+  const wa=new Set(na.split(' ').filter(w=>w.length>2));
+  const wb=new Set(nb.split(' ').filter(w=>w.length>2));
+  if (!wa.size||!wb.size) return false;
+  let overlap=0; for (const w of wa) if (wb.has(w)) overlap++;
+  return overlap/Math.min(wa.size,wb.size)>=0.7;
+}
+function findWLMatch(title) { return watchlist.find(wt=>fuzzyMatch(title,wt))||null; }
+function findMALTitleMatch(title) {
+  return malList.find(e=>!hiddenIds.has(e.mal_id)&&fuzzyMatch(title,e.title))||null;
+}
+
+// ── ANILIST API ───────────────────────────────────────────
+async function anilistQuery(query, variables) {
+  const res = await fetch(ANILIST_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query, variables })
+  });
+  if (!res.ok) throw new Error(`AniList error ${res.status}`);
+  const data = await res.json();
+  if (data.errors) throw new Error(data.errors[0].message);
+  return data.data;
+}
+
+// ── MAL XML IMPORT ────────────────────────────────────────
+function importMALXML() {
+  const raw = document.getElementById('xml-input').value.trim();
+  if (!raw) { setStatus('Paste your MAL export XML first.'); return; }
+  try {
+    const doc = new DOMParser().parseFromString(raw, 'text/xml');
+    if (doc.querySelector('parsererror')) throw new Error('Invalid XML — make sure you pasted the full file contents.');
+    const entries = [...doc.querySelectorAll('anime')].filter(a =>
+      a.querySelector('my_status')?.textContent?.trim() === 'Watching'
+    );
+    if (!entries.length) throw new Error('No "Watching" entries found. Make sure you exported from MAL with status = Watching.');
+    malList = entries.map(a => ({
+      mal_id: parseInt(a.querySelector('series_animedb_id')?.textContent || '0'),
+      title:  a.querySelector('series_title')?.textContent || '',
+      imgUrl: '',
+      episodesWatched: parseInt(a.querySelector('my_watched_episodes')?.textContent || '0')
+    })).filter(e => e.mal_id && e.title);
+    saveMALList();
+    updateWLCount();
+    renderWLList();
+    document.getElementById('xml-input').value = '';
+    setStatus(`Imported ${malList.length} watching shows from MAL`);
+  } catch(e) {
+    setStatus('⚠ ' + e.message);
+  }
+}
+
+// ── SCHEDULE FETCH ────────────────────────────────────────
+async function fetchSchedule() {
+  const activeMal = malList.filter(e => !hiddenIds.has(e.mal_id));
+  if (!activeMal.length && !watchlist.length) {
+    setStatus('Import your MAL list first, or add shows manually via Watchlist.');
+    return;
+  }
+
+  // Build fast-lookup maps
+  const malByMalId = new Map(activeMal.map(e => [e.mal_id, e]));
+
+  setLoading(true, 'Querying AniList for this week\'s schedule…');
+  try {
+    const startTs = Math.floor(weekDates[0].getTime() / 1000);
+    const endTs   = Math.floor(weekDates[6].getTime() / 1000) + 86399;
+
+    const GQL = `
+      query ($page: Int, $start: Int, $end: Int) {
+        Page(page: $page, perPage: 50) {
+          pageInfo { hasNextPage }
+          airingSchedules(airingAt_greater: $start, airingAt_lesser: $end) {
+            episode
+            airingAt
+            media {
+              id
+              idMal
+              title { english romaji }
+              coverImage { medium }
+              format
+            }
+          }
+        }
+      }`;
+
+    let page = 1, allSchedules = [], hasNext = true;
+    while (hasNext) {
+      setLoading(true, `Fetching schedule page ${page}…`);
+      const data = await anilistQuery(GQL, { page, start: startTs, end: endTs });
+      allSchedules = allSchedules.concat(data.Page.airingSchedules);
+      hasNext = data.Page.pageInfo.hasNextPage;
+      page++;
+      if (page > 20) break;
+    }
+
+    setLoading(true, `Got ${allSchedules.length} entries — matching your list…`);
+
+    const weekStr = weekDates.map(dateStr);
+    const newShows = {};
+    weekStr.forEach(ds => newShows[ds] = []);
+    let matched = 0;
+
+    for (const entry of allSchedules) {
+      const media = entry.media;
+      if (!media || media.format === 'MOVIE' || media.format === 'MUSIC') continue;
+
+      const title = media.title.english || media.title.romaji || '';
+      // 1. Exact MAL ID match (most reliable)
+      const malEntry = media.idMal ? malByMalId.get(media.idMal) : null;
+      // 2. Fuzzy title match against malList (covers idMal cross-ref gaps)
+      const malTitleEntry = !malEntry ? findMALTitleMatch(title) : null;
+      // 3. Manual watchlist fallback
+      const wlMatch = (!malEntry && !malTitleEntry) ? findWLMatch(title) : null;
+      if (!malEntry && !malTitleEntry && !wlMatch) continue;
+
+      const airDate = new Date(entry.airingAt * 1000);
+      const ds = dateStr(airDate);
+      if (!newShows[ds]) continue;
+      if (newShows[ds].find(s => s.anilistId === media.id)) continue;
+
+      const resolvedMal = malEntry || malTitleEntry;
+      const imgUrl   = resolvedMal?.imgUrl || media.coverImage?.medium || '';
+      const existing = (shows[ds] || []).find(s => s.anilistId === media.id);
+      newShows[ds].push({
+        anilistId: media.id,
+        mal_id:    media.idMal || null,
+        title,
+        episode:   `EP${entry.episode}`,
+        imgUrl,
+        airingAt:  entry.airingAt,
+        speed:     existing?.speed ?? 2.7,
+        done:      existing?.done  ?? false
+      });
+      matched++;
+    }
+
+    weekStr.forEach(ds => { shows[ds] = newShows[ds]; });
+    saveShows(); renderDates(); renderShows(); updateTotals();
+    setLoading(false, `Found ${matched} of your shows airing this week`);
+  } catch(e) {
+    setLoading(false, '⚠ ' + e.message);
+    console.error(e);
+  }
+}
+
+// ── WATCHLIST ────────────────────────────────────────────
+function openWLModal()  { renderWLList(); document.getElementById('wl-modal').style.display='flex'; setTimeout(()=>document.getElementById('wl-input').focus(),50); }
+function closeWLModal() { document.getElementById('wl-modal').style.display='none'; updateWLCount(); }
+
+function addToWatchlist() {
+  const inp = document.getElementById('wl-input');
+  const lines = inp.value.split('\n')
+    .map(l=>l.trim()).map(l=>l.replace(/^\d+[\.\)]\s*/,'')).map(l=>l.replace(/^[-*•]\s*/,'')).filter(l=>l.length>0);
+  if (!lines.length) return;
+  for (const line of lines) if (!watchlist.includes(line)) watchlist.push(line);
+  saveWatchlist(); inp.value=''; inp.focus(); renderWLList();
+}
+
+function removeFromWatchlist(i) { watchlist.splice(i,1); saveWatchlist(); renderWLList(); }
+function clearManual() { if (!confirm('Clear manual additions?')) return; watchlist=[]; saveWatchlist(); renderWLList(); }
+function saveWatchlist() { localStorage.setItem('watchlist', JSON.stringify(watchlist)); }
+function saveMALList()  { localStorage.setItem('malList', JSON.stringify(malList)); localStorage.setItem('hiddenIds', JSON.stringify([...hiddenIds])); }
+
+function toggleHideMAL(mal_id) {
+  if (hiddenIds.has(mal_id)) hiddenIds.delete(mal_id); else hiddenIds.add(mal_id);
+  saveMALList(); renderWLList();
+}
+
+function renderWLList() {
+  const el = document.getElementById('wl-list');
+  const malHtml = malList.length ? `
+    <div class="wl-section-label">MAL Watching (${malList.length})</div>
+    ${malList.map(e=>`
+      <div class="wl-item${hiddenIds.has(e.mal_id)?' hidden-item':''}">
+        <span title="${esc(e.title)}">${esc(e.title)}</span>
+        <div style="display:flex;gap:.3rem;align-items:center;flex-shrink:0">
+          <span style="font-size:.52rem;color:var(--blue);background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.2);border-radius:3px;padding:1px 4px">MAL</span>
+          <button class="wl-rm" title="${hiddenIds.has(e.mal_id)?'Re-enable':'Hide'}" onclick="toggleHideMAL(${e.mal_id})">${hiddenIds.has(e.mal_id)?'↩':'✕'}</button>
+        </div>
+      </div>`).join('')}` : '';
+  const manualHtml = watchlist.length ? `
+    <div class="wl-section-label" style="margin-top:.4rem">Manual (${watchlist.length})</div>
+    ${watchlist.map((t,i)=>`
+      <div class="wl-item">
+        <span title="${esc(t)}">${esc(t)}</span>
+        <button class="wl-rm" onclick="removeFromWatchlist(${i})">✕</button>
+      </div>`).join('')}` : '';
+  if (!malList.length && !watchlist.length) { el.innerHTML='<div class="wl-empty">No shows yet. Hit ⟳ Sync MAL or add manually.</div>'; return; }
+  el.innerHTML = malHtml + manualHtml;
+}
+
+function updateWLCount() {
+  const el = document.getElementById('wl-count');
+  const total = malList.length + watchlist.length;
+  el.textContent = total ? total+' in watchlist' : '0 in watchlist';
+  el.className = 'wl-count'+(total?' has':'');
+}
+
+// ── DATES ─────────────────────────────────────────────────
+function initDates() {
+  const mon = getMondayOf(new Date());
+  const base = addDays(mon, weekOffset * 7);
+  weekDates = Array.from({length:7}, (_, i) => addDays(base, i));
+}
+
+function shiftWeek(n) {
+  weekOffset = n === 0 ? 0 : weekOffset + n;
+  initDates(); renderDates(); renderShows(); updateTotals();
+}
+
+function renderDates() {
+  const el = document.getElementById('date-tabs');
+  const todayStr = dateStr(new Date());
+  el.innerHTML = weekDates.map(d => {
+    const ds = dateStr(d);
+    const hasPending = shows[ds] && shows[ds].some(s => !s.done);
+    const isToday = ds === todayStr;
+    return `<button class="dtab${isToday?' active':''}" onclick="scrollToDay('${ds}')">
+      ${DAY_NAMES[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}
+      ${hasPending ? '<span class="dot"></span>' : ''}
+    </button>`;
+  }).join('');
+
+  const fmt = d => d.toLocaleDateString('en-IE', {day:'numeric', month:'short'});
+  const label = weekOffset === 0 ? 'This Week'
+    : weekOffset === -1 ? 'Last Week'
+    : weekOffset === 1  ? 'Next Week'
+    : weekOffset < 0    ? `${Math.abs(weekOffset)} weeks ago`
+    : `${weekOffset} weeks ahead`;
+  const rangeEl = document.getElementById('week-range');
+  rangeEl.textContent = `${label} · ${fmt(weekDates[0])} – ${fmt(weekDates[6])}`;
+  rangeEl.className = 'week-range' + (weekOffset === 0 ? ' current' : '');
+  document.getElementById('today-btn').style.display = weekOffset === 0 ? 'none' : '';
+}
+
+function scrollToDay(ds) {
+  const el = document.getElementById('day-' + ds);
+  if (el) el.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+// ── RENDER ────────────────────────────────────────────────
+function renderShows() {
+  const el = document.getElementById('shows');
+  const todayStr = dateStr(new Date());
+  el.innerHTML = weekDates.map(d => {
+    const ds = dateStr(d);
+    const list = shows[ds];
+    const label = new Date(ds + 'T12:00:00').toLocaleDateString('en-IE', {weekday:'long', day:'numeric', month:'long'});
+    const isToday = ds === todayStr;
+    const content = (!list || !list.length)
+      ? `<div class="empty">No watched shows airing.<br>Add titles to your watchlist and hit Fetch.</div>`
+      : [...list].sort((a,b) => (a.airingAt||0) - (b.airingAt||0)).map((s, i) => cardHTML(s, ds, i)).join('');
+    return `<div class="day-section" id="day-${ds}"><div class="day-label${isToday?' today':''}">${label}${isToday?' <span style="font-size:.8rem;color:var(--red)">— TODAY</span>':''}</div>${content}</div>`;
+  }).join('');
+}
+
+function cardHTML(s, date, i) {
+  const nowTs = Math.floor(Date.now() / 1000);
+  const isFuture = s.airingAt && s.airingAt > nowTs;
+  const spd = s.speed, adj = Math.round(EP_MINS / spd);
+  const sc = spd===1?'s1':spd===1.5?'s15':'s27';
+  const airTime = s.airingAt ? new Date(s.airingAt*1000).toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}) : '';
+  const img = s.imgUrl
+    ? `<img class="show-img" src="${esc(s.imgUrl)}" loading="lazy" onerror="this.className='show-img-ph'">`
+    : `<div class="show-img-ph"></div>`;
+  return `
+  <div class="show-card${s.done?' done':''}${isFuture?' future':''}">
+    ${img}
+    <div class="show-info">
+      <div class="show-title" title="${esc(s.title)}">${esc(s.title)}</div>
+      <div class="show-meta">
+        <span class="ep-badge">${esc(s.episode)}</span>
+        <span class="min-badge">21 min</span>
+        ${airTime?`<span class="air-time">${airTime}</span>`:''}
+        ${s.done?'<span style="color:var(--green);font-size:.55rem">✓</span>':''}
+      </div>
+      <div class="show-controls">
+        <div class="spd-btns">
+          <button class="spd s1${spd===1?' on':''}" onclick="setSpd('${date}',${s.anilistId},1)">1×</button>
+          <button class="spd s15${spd===1.5?' on':''}" onclick="setSpd('${date}',${s.anilistId},1.5)">1.5×</button>
+          <button class="spd s27${spd===2.7?' on':''}" onclick="setSpd('${date}',${s.anilistId},2.7)">2.7×</button>
+        </div>
+        <span class="adj-time ${sc}">${adj}<span style="font-size:.52rem;color:var(--muted)">m</span></span>
+        ${isFuture
+          ? `<button class="pin-btn${s.pinned?' on':''}" onclick="togglePin('${date}',${s.anilistId||0})">${s.pinned?'✕ remove':'+ total'}</button>`
+          : `<button class="done-btn" onclick="toggleDone('${date}',${s.anilistId})">${s.done?'↩':'✓'}</button>`
+        }
+      </div>
+    </div>
+  </div>`;
+}
+
+function togglePin(date, anilistId) {
+  const s = shows[date]?.find(s => s.anilistId === anilistId);
+  if (s) { s.pinned = !s.pinned; saveShows(); renderShows(); updateTotals(); }
+}
+function setSpd(date, anilistId, speed) {
+  const s = shows[date]?.find(s => s.anilistId === anilistId);
+  if (s) { s.speed = speed; saveShows(); renderShows(); updateTotals(); }
+}
+function toggleDone(date, anilistId) {
+  const s = shows[date]?.find(s => s.anilistId === anilistId);
+  if (s) { s.done = !s.done; saveShows(); renderShows(); updateTotals(); }
+}
+function clearDone() {
+  for (const d in shows) shows[d] = shows[d].filter(s => !s.done);
+  saveShows(); renderDates(); renderShows(); updateTotals();
+}
+function resetWeek() {
+  if (!confirm('Clear all fetched shows for this week?')) return;
+  for (const ds of weekDates.map(dateStr)) shows[ds] = [];
+  saveShows(); renderDates(); renderShows(); updateTotals();
+}
+
+// ── TOTALS ────────────────────────────────────────────────
+function updateTotals() {
+  let total=0, t1=0, t15=0, t27=0, count=0, done=0;
+  const nowTs    = Math.floor(Date.now() / 1000);
+  const todayStr = dateStr(new Date());
+  for (const [ds, list] of Object.entries(shows)) {
+    for (const s of list) {
+      count++;
+      if (s.done) { done++; continue; }
+      // Skip if not yet aired — use exact timestamp if available, else fall back to date
+      const hasAired = s.airingAt ? s.airingAt <= nowTs : ds <= todayStr;
+      if (!hasAired && !s.pinned) continue;
+      const m = EP_MINS / s.speed;
+      total += m;
+      if (s.speed===1) t1+=m;
+      else if (s.speed===1.5) t15+=m;
+      else t27+=m;
+    }
+  }
+  const fmt = m => { m=Math.round(m); if(m<60) return`${m}<span class="unit">m</span>`; const h=Math.floor(m/60),r=m%60; return`${h}<span class="unit">h</span>${r?' '+r+'<span class="unit">m</span>':''}`; };
+  document.getElementById('total-disp').innerHTML = fmt(total);
+  document.getElementById('t1').textContent = Math.round(t1)+'m';
+  document.getElementById('t15').textContent = Math.round(t15)+'m';
+  document.getElementById('t27').textContent = Math.round(t27)+'m';
+  document.getElementById('total-sub').textContent = `${count} shows · ${done} watched · ${count-done} remaining`;
+}
+
+function setLoading(on, msg) {
+  document.getElementById('spin').style.display = on ? 'inline-block' : 'none';
+  document.getElementById('fetch-label').textContent = on ? 'Fetching…' : '↓ Fetch This Week';
+  document.getElementById('fetch-btn').disabled = on;
+  setStatus(msg || '');
+}
+function setStatus(msg) { document.getElementById('status').textContent = msg; }
+function saveShows() { localStorage.setItem('animeShows', JSON.stringify(shows)); }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function dateStr(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function addDays(d,n) { const r=new Date(d); r.setDate(r.getDate()+n); return r; }
+function getMondayOf(d) { const day=d.getDay(),diff=(day===0?-6:1-day),m=new Date(d); m.setDate(m.getDate()+diff); m.setHours(0,0,0,0); return m; }
+
+// ── INIT ──────────────────────────────────────────────────
+initDates();
+renderDates();
+renderShows();
+updateTotals();
+updateWLCount();
+</script>
+</body>
+</html>
