@@ -24,6 +24,10 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 .topbar-right{display:flex;align-items:center;gap:.5rem;}
 .wl-count{font-size:.65rem;color:var(--muted);background:var(--panel2);border:1px solid var(--border);border-radius:5px;padding:.25rem .6rem;}
 .wl-count.has{color:var(--green);border-color:rgba(52,211,153,.3);}
+.al-chip{font-size:.65rem;background:var(--panel2);border:1px solid var(--border);border-radius:5px;padding:.25rem .6rem;cursor:pointer;transition:all .15s;font-family:var(--mono);font-weight:600;}
+.al-chip.connected{color:var(--green);border-color:rgba(52,211,153,.35);}
+.al-chip:hover{border-color:var(--border2);}
+.finale-badge{background:rgba(255,61,90,.15);border:1px solid rgba(255,61,90,.4);color:var(--red);border-radius:3px;padding:1px 5px;font-size:.52rem;font-weight:700;letter-spacing:.05em;}
 
 .total-banner{background:linear-gradient(135deg,#12080f,#0d0d1a);border-bottom:1px solid rgba(255,61,90,.15);padding:1.1rem 1.4rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;}
 .total-label{font-size:.58rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:.1rem;}
@@ -123,6 +127,7 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
   <div class="logo">ANIME<span>CLOCK</span></div>
   <div class="topbar-right">
     <span class="wl-count" id="wl-count">0 in watchlist</span>
+    <button class="al-chip" id="al-connect-btn" onclick="connectAniList()">Connect AniList</button>
     <button class="btn btn-ghost" style="font-size:.68rem;padding:.32rem .65rem" onclick="openWLModal()">✎ Watchlist</button>
   </div>
 </div>
@@ -141,7 +146,8 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 </div>
 
 <div class="controls">
-  <button class="btn btn-ghost" id="sync-btn" onclick="openWLModal()">⟳ Import MAL</button>
+  <button class="btn btn-ghost" id="sync-btn" onclick="syncAniList()">⟳ Sync AniList</button>
+  <button class="btn btn-ghost" onclick="openWLModal()" style="font-size:.68rem">↑ Import MAL</button>
   <button class="btn btn-primary" id="fetch-btn" onclick="fetchSchedule()">
     <span class="spin" id="spin" style="display:none"></span>
     <span id="fetch-label">↓ Fetch This Week</span>
@@ -195,10 +201,13 @@ const EP_MINS     = 21;
 const ANILIST_URL = 'https://graphql.anilist.co';
 const DAY_NAMES   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
-let malList   = JSON.parse(localStorage.getItem('malList')   || '[]');
-let hiddenIds = new Set(JSON.parse(localStorage.getItem('hiddenIds') || '[]'));
-let watchlist = JSON.parse(localStorage.getItem('watchlist') || '[]');
-let shows     = JSON.parse(localStorage.getItem('animeShows') || '{}');
+let malList      = JSON.parse(localStorage.getItem('malList')      || '[]');
+let hiddenIds    = new Set(JSON.parse(localStorage.getItem('hiddenIds')   || '[]'));
+let watchlist    = JSON.parse(localStorage.getItem('watchlist')    || '[]');
+let shows        = JSON.parse(localStorage.getItem('animeShows')   || '{}');
+let speedPrefs   = JSON.parse(localStorage.getItem('speedPrefs')   || '{}');
+let anilistToken = localStorage.getItem('anilistToken') || null;
+let anilistUser  = JSON.parse(localStorage.getItem('anilistUser')  || 'null');
 let weekDates  = [];
 let weekOffset = 0;
 
@@ -234,16 +243,123 @@ function findMALTitleMatch(title) {
 }
 
 // ── ANILIST API ───────────────────────────────────────────
-async function anilistQuery(query, variables) {
+async function anilistQuery(query, variables, auth = false) {
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+  if (auth && anilistToken) headers['Authorization'] = `Bearer ${anilistToken}`;
   const res = await fetch(ANILIST_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    method: 'POST', headers,
     body: JSON.stringify({ query, variables })
   });
   if (!res.ok) throw new Error(`AniList error ${res.status}`);
   const data = await res.json();
   if (data.errors) throw new Error(data.errors[0].message);
   return data.data;
+}
+
+// ── ANILIST AUTH ──────────────────────────────────────────
+function connectAniList() {
+  if (anilistUser) { disconnectAniList(); return; }
+  const stored = localStorage.getItem('anilistClientId');
+  const clientId = stored || prompt(
+    'Steps:\n1. Go to anilist.co/settings/developer\n2. Create a client\n3. Set Redirect URL to:\n   ' +
+    window.location.href.split('#')[0] +
+    '\n4. Paste your Client ID below:'
+  );
+  if (!clientId) return;
+  localStorage.setItem('anilistClientId', clientId.trim());
+  window.location.href =
+    `https://anilist.co/api/v2/oauth/authorize?client_id=${clientId.trim()}&response_type=token`;
+}
+
+function disconnectAniList() {
+  if (!confirm('Disconnect AniList account?')) return;
+  anilistToken = null; anilistUser = null;
+  localStorage.removeItem('anilistToken');
+  localStorage.removeItem('anilistUser');
+  updateAuthUI();
+  setStatus('Disconnected from AniList.');
+}
+
+async function fetchAniListUser() {
+  try {
+    const d = await anilistQuery(`query { Viewer { id name } }`, {}, true);
+    anilistUser = d.Viewer;
+    localStorage.setItem('anilistUser', JSON.stringify(anilistUser));
+    updateAuthUI();
+    setStatus(`Connected as ${anilistUser.name} — click ⟳ Sync AniList to load your list.`);
+  } catch(e) { console.warn('AniList user fetch failed:', e); }
+}
+
+function updateAuthUI() {
+  const btn = document.getElementById('al-connect-btn');
+  if (anilistUser) {
+    btn.textContent = `AL: ${anilistUser.name}`;
+    btn.className = 'al-chip connected';
+    btn.title = 'Click to disconnect';
+  } else {
+    btn.textContent = 'Connect AniList';
+    btn.className = 'al-chip';
+    btn.title = '';
+  }
+}
+
+function checkOAuthCallback() {
+  const hash = window.location.hash;
+  if (!hash.includes('access_token=')) return;
+  const params = new URLSearchParams(hash.slice(1));
+  const token = params.get('access_token');
+  if (!token) return;
+  anilistToken = token;
+  localStorage.setItem('anilistToken', token);
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  fetchAniListUser();
+}
+
+// ── ANILIST SYNC ──────────────────────────────────────────
+async function syncAniList() {
+  if (!anilistToken || !anilistUser) { connectAniList(); return; }
+  setLoading(true, `Syncing watching list from AniList (${anilistUser.name})…`);
+  try {
+    const GQL = `
+      query ($userId: Int) {
+        MediaListCollection(userId: $userId, type: ANIME, status: CURRENT) {
+          lists { entries {
+            mediaId progress
+            media { id idMal title { english romaji } coverImage { medium } episodes }
+          }}
+        }
+      }`;
+    const d = await anilistQuery(GQL, { userId: anilistUser.id }, true);
+    const entries = d.MediaListCollection.lists.flatMap(l => l.entries);
+    malList = entries.map(e => ({
+      anilistId:       e.mediaId,
+      mal_id:          e.media.idMal || null,
+      title:           e.media.title.english || e.media.title.romaji || '',
+      imgUrl:          e.media.coverImage?.medium || '',
+      episodesWatched: e.progress || 0,
+      totalEpisodes:   e.media.episodes || null,
+      source:          'anilist'
+    })).filter(e => e.title);
+    saveMALList();
+    updateWLCount();
+    if (document.getElementById('wl-modal').style.display !== 'none') renderWLList();
+    setLoading(false, `Synced ${malList.length} watching from AniList`);
+  } catch(e) {
+    setLoading(false, '⚠ AniList sync failed: ' + e.message);
+  }
+}
+
+// ── ANILIST PROGRESS UPDATE ───────────────────────────────
+async function updateAniListProgress(anilistId, episode) {
+  if (!anilistToken) return;
+  try {
+    await anilistQuery(`
+      mutation ($mediaId: Int, $progress: Int) {
+        SaveMediaListEntry(mediaId: $mediaId, progress: $progress) { id progress }
+      }`, { mediaId: anilistId, progress: episode }, true);
+    const entry = malList.find(e => e.anilistId === anilistId);
+    if (entry) { entry.episodesWatched = episode; saveMALList(); }
+  } catch(e) { console.warn('Failed to update AniList progress:', e.message); }
 }
 
 // ── MAL XML IMPORT ────────────────────────────────────────
@@ -275,14 +391,15 @@ function importMALXML() {
 
 // ── SCHEDULE FETCH ────────────────────────────────────────
 async function fetchSchedule() {
-  const activeMal = malList.filter(e => !hiddenIds.has(e.mal_id));
+  const activeMal = malList.filter(e => !hiddenIds.has(entryId(e)));
   if (!activeMal.length && !watchlist.length) {
     setStatus('Import your MAL list first, or add shows manually via Watchlist.');
     return;
   }
 
-  // Build fast-lookup maps
-  const malByMalId = new Map(activeMal.map(e => [e.mal_id, e]));
+  // Build fast-lookup maps (by both AniList ID and MAL ID)
+  const malByAnilistId = new Map(activeMal.filter(e=>e.anilistId).map(e => [e.anilistId, e]));
+  const malByMalId     = new Map(activeMal.filter(e=>e.mal_id).map(e => [e.mal_id, e]));
 
   setLoading(true, 'Querying AniList for this week\'s schedule…');
   try {
@@ -302,6 +419,7 @@ async function fetchSchedule() {
               title { english romaji }
               coverImage { medium }
               format
+              episodes
             }
           }
         }
@@ -329,9 +447,9 @@ async function fetchSchedule() {
       if (!media || media.format === 'MOVIE' || media.format === 'MUSIC') continue;
 
       const title = media.title.english || media.title.romaji || '';
-      // 1. Exact MAL ID match (most reliable)
-      const malEntry = media.idMal ? malByMalId.get(media.idMal) : null;
-      // 2. Fuzzy title match against malList (covers idMal cross-ref gaps)
+      // 1. AniList ID match (best — works when synced from AniList)
+      const malEntry = malByAnilistId.get(media.id) || (media.idMal ? malByMalId.get(media.idMal) : null);
+      // 2. Fuzzy title match against malList (covers cross-ref gaps)
       const malTitleEntry = !malEntry ? findMALTitleMatch(title) : null;
       // 3. Manual watchlist fallback
       const wlMatch = (!malEntry && !malTitleEntry) ? findWLMatch(title) : null;
@@ -342,18 +460,20 @@ async function fetchSchedule() {
       if (!newShows[ds]) continue;
       if (newShows[ds].find(s => s.anilistId === media.id)) continue;
 
-      const resolvedMal = malEntry || malTitleEntry;
-      const imgUrl   = resolvedMal?.imgUrl || media.coverImage?.medium || '';
-      const existing = (shows[ds] || []).find(s => s.anilistId === media.id);
+      const resolvedMal  = malEntry || malTitleEntry;
+      const imgUrl       = resolvedMal?.imgUrl || media.coverImage?.medium || '';
+      const totalEpisodes = resolvedMal?.totalEpisodes || media.episodes || null;
+      const existing     = (shows[ds] || []).find(s => s.anilistId === media.id);
       newShows[ds].push({
-        anilistId: media.id,
-        mal_id:    media.idMal || null,
+        anilistId:     media.id,
+        mal_id:        media.idMal || null,
         title,
-        episode:   `EP${entry.episode}`,
+        episode:       `EP${entry.episode}`,
+        totalEpisodes,
         imgUrl,
-        airingAt:  entry.airingAt,
-        speed:     existing?.speed ?? 2.7,
-        done:      existing?.done  ?? false
+        airingAt:      entry.airingAt,
+        speed:         speedPrefs[media.id] ?? existing?.speed ?? 2.7,
+        done:          existing?.done ?? false
       });
       matched++;
     }
@@ -385,23 +505,28 @@ function clearManual() { if (!confirm('Clear manual additions?')) return; watchl
 function saveWatchlist() { localStorage.setItem('watchlist', JSON.stringify(watchlist)); }
 function saveMALList()  { localStorage.setItem('malList', JSON.stringify(malList)); localStorage.setItem('hiddenIds', JSON.stringify([...hiddenIds])); }
 
-function toggleHideMAL(mal_id) {
-  if (hiddenIds.has(mal_id)) hiddenIds.delete(mal_id); else hiddenIds.add(mal_id);
+function entryId(e) { return e.anilistId || e.mal_id; }
+function toggleHideEntry(id) {
+  if (hiddenIds.has(id)) hiddenIds.delete(id); else hiddenIds.add(id);
   saveMALList(); renderWLList();
 }
 
 function renderWLList() {
   const el = document.getElementById('wl-list');
+  const badge = (e) => e.source === 'anilist'
+    ? `<span style="font-size:.52rem;color:var(--green);background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.2);border-radius:3px;padding:1px 4px">AL</span>`
+    : `<span style="font-size:.52rem;color:var(--blue);background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.2);border-radius:3px;padding:1px 4px">MAL</span>`;
+  const listLabel = malList.some(e=>e.source==='anilist') ? 'AniList Watching' : 'MAL Watching';
   const malHtml = malList.length ? `
-    <div class="wl-section-label">MAL Watching (${malList.length})</div>
-    ${malList.map(e=>`
-      <div class="wl-item${hiddenIds.has(e.mal_id)?' hidden-item':''}">
+    <div class="wl-section-label">${listLabel} (${malList.length})</div>
+    ${malList.map(e=>{const id=entryId(e);const hidden=hiddenIds.has(id);return`
+      <div class="wl-item${hidden?' hidden-item':''}">
         <span title="${esc(e.title)}">${esc(e.title)}</span>
         <div style="display:flex;gap:.3rem;align-items:center;flex-shrink:0">
-          <span style="font-size:.52rem;color:var(--blue);background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.2);border-radius:3px;padding:1px 4px">MAL</span>
-          <button class="wl-rm" title="${hiddenIds.has(e.mal_id)?'Re-enable':'Hide'}" onclick="toggleHideMAL(${e.mal_id})">${hiddenIds.has(e.mal_id)?'↩':'✕'}</button>
+          ${badge(e)}
+          <button class="wl-rm" title="${hidden?'Re-enable':'Hide'}" onclick="toggleHideEntry(${id})">${hidden?'↩':'✕'}</button>
         </div>
-      </div>`).join('')}` : '';
+      </div>`}).join('')}` : '';
   const manualHtml = watchlist.length ? `
     <div class="wl-section-label" style="margin-top:.4rem">Manual (${watchlist.length})</div>
     ${watchlist.map((t,i)=>`
@@ -409,7 +534,7 @@ function renderWLList() {
         <span title="${esc(t)}">${esc(t)}</span>
         <button class="wl-rm" onclick="removeFromWatchlist(${i})">✕</button>
       </div>`).join('')}` : '';
-  if (!malList.length && !watchlist.length) { el.innerHTML='<div class="wl-empty">No shows yet. Hit ⟳ Sync MAL or add manually.</div>'; return; }
+  if (!malList.length && !watchlist.length) { el.innerHTML='<div class="wl-empty">No shows yet. Connect AniList or add manually.</div>'; return; }
   el.innerHTML = malHtml + manualHtml;
 }
 
@@ -481,6 +606,8 @@ function renderShows() {
 function cardHTML(s, date, i) {
   const nowTs = Math.floor(Date.now() / 1000);
   const isFuture = s.airingAt && s.airingAt > nowTs;
+  const epNum  = parseInt(s.episode.replace('EP',''));
+  const isFinale = s.totalEpisodes && epNum === s.totalEpisodes;
   const spd = s.speed, adj = Math.round(EP_MINS / spd);
   const sc = spd===1?'s1':spd===1.5?'s15':'s27';
   const airTime = s.airingAt ? new Date(s.airingAt*1000).toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}) : '';
@@ -496,6 +623,7 @@ function cardHTML(s, date, i) {
         <span class="ep-badge">${esc(s.episode)}</span>
         <span class="min-badge">21 min</span>
         ${airTime?`<span class="air-time">${airTime}</span>`:''}
+        ${isFinale?`<span class="finale-badge">FINALE</span>`:''}
         ${s.done?'<span style="color:var(--green);font-size:.55rem">✓</span>':''}
       </div>
       <div class="show-controls">
@@ -519,12 +647,20 @@ function togglePin(date, anilistId) {
   if (s) { s.pinned = !s.pinned; saveShows(); renderShows(); updateTotals(); }
 }
 function setSpd(date, anilistId, speed) {
+  speedPrefs[anilistId] = speed;
+  localStorage.setItem('speedPrefs', JSON.stringify(speedPrefs));
   const s = shows[date]?.find(s => s.anilistId === anilistId);
   if (s) { s.speed = speed; saveShows(); renderShows(); updateTotals(); }
 }
 function toggleDone(date, anilistId) {
   const s = shows[date]?.find(s => s.anilistId === anilistId);
-  if (s) { s.done = !s.done; saveShows(); renderShows(); updateTotals(); }
+  if (!s) return;
+  s.done = !s.done;
+  saveShows(); renderShows(); updateTotals();
+  if (s.done) {
+    const ep = parseInt(s.episode.replace('EP', ''));
+    if (!isNaN(ep)) updateAniListProgress(anilistId, ep);
+  }
 }
 function clearDone() {
   for (const d in shows) shows[d] = shows[d].filter(s => !s.done);
@@ -577,6 +713,8 @@ function addDays(d,n) { const r=new Date(d); r.setDate(r.getDate()+n); return r;
 function getMondayOf(d) { const day=d.getDay(),diff=(day===0?-6:1-day),m=new Date(d); m.setDate(m.getDate()+diff); m.setHours(0,0,0,0); return m; }
 
 // ── INIT ──────────────────────────────────────────────────
+checkOAuthCallback();
+updateAuthUI();
 initDates();
 renderDates();
 renderShows();
