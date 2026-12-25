@@ -138,13 +138,86 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 
 .spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:rot .55s linear infinite;flex-shrink:0;}
 @keyframes rot{to{transform:rotate(360deg);}}
-@media(max-width:560px){.topbar{flex-wrap:wrap;gap:.5rem;padding:.7rem 1rem;}}
+
+/* ── PHONE LAYOUT ─ one vertical list, 700px and narrower ── */
+.mob,.toast{display:none;}
+@media(max-width:700px){
+  .desk{display:none !important;}
+  .mob{display:block;}
+  .wl-text,#xml-input{font-size:16px !important;} /* stops the browser zooming in on focus */
+}
+.mob button{font-family:var(--mono);color:inherit;background:none;border:none;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.mob button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;}
+.m-head{position:sticky;top:0;z-index:100;background:var(--panel);border-bottom:1px solid var(--border);}
+.m-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .4rem .1rem .9rem;}
+.m-bar .logo{font-size:1.35rem;line-height:1;white-space:nowrap;}
+.m-bar .logo span{font-size:.85rem;}
+.m-total{margin-left:auto;font-family:var(--display);font-size:1.6rem;line-height:1;color:var(--red);white-space:nowrap;}
+.m-total .unit{font-size:.85rem;color:var(--muted2);}
+.m-total small{font-family:var(--mono);font-size:.62rem;color:var(--muted2);}
+.m-icon{width:44px;height:44px;flex-shrink:0;font-size:1.25rem;color:var(--muted2) !important;}
+.m-strip{display:flex;padding:0 .2rem;}
+.m-strip .m-icon{width:34px;}
+.m-day{flex:1;min-width:0;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;font-size:.72rem;color:var(--muted2) !important;border-radius:6px !important;}
+.m-day b{font-size:.68rem;line-height:1;height:.7rem;color:var(--muted);}
+.m-day.finished b{color:var(--green);}
+.m-day.pending b{color:var(--gold);}
+.m-day.today{background:rgba(255,61,90,.16) !important;color:#fff !important;font-weight:600;}
+.m-sub{display:flex;gap:.6rem;align-items:center;padding:.1rem .9rem .4rem;font-size:.66rem;color:var(--muted2);min-height:1.5rem;}
+.m-sub #m-range{white-space:nowrap;}
+.m-sub #m-status{flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);}
+.m-sub button{color:var(--red);font-size:.66rem;font-weight:600;padding:.35rem .4rem;margin:-.35rem 0;}
+.m-connect{padding:1rem .9rem;border-bottom:1px solid var(--border);font-size:.75rem;color:var(--muted2);line-height:1.6;}
+.m-connect button{display:block;width:100%;min-height:46px;margin-top:.6rem;border-radius:8px;background:var(--red);color:#fff;font-weight:600;font-size:.85rem;}
+.m-section{scroll-margin-top:130px;border-bottom:1px solid var(--border);}
+.m-dayhead{width:100%;min-height:42px;display:flex;align-items:center;gap:.5rem;padding:0 .9rem;font-family:var(--display) !important;font-size:1.05rem;letter-spacing:.06em;color:var(--muted2) !important;text-align:left;}
+.m-dayhead.today{color:var(--red) !important;}
+.m-dayhead .cnt{margin-left:auto;font-family:var(--mono);font-size:.7rem;letter-spacing:0;color:var(--muted2);}
+.m-dayhead .cnt.finished{color:var(--green);}
+.m-dayhead .chev{width:.8rem;text-align:center;font-family:var(--mono);color:var(--muted);transition:transform .15s;}
+.m-dayhead[aria-expanded="true"] .chev{transform:rotate(90deg);}
+.m-dayhead:disabled{cursor:default;opacity:.55;}
+.m-row{background:var(--panel);border-top:1px solid var(--border);}
+.m-line{display:flex;align-items:center;}
+.m-main{flex:1;min-width:0;min-height:50px;display:flex;align-items:center;gap:.65rem;padding:.2rem 0 .2rem .9rem;text-align:left;}
+.m-main img,.m-main .ph{width:30px;height:42px;object-fit:cover;border-radius:4px;background:var(--panel2);flex-shrink:0;}
+.m-txt{flex:1;min-width:0;display:block;}
+.m-title{display:block;font-size:.8rem;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.m-row.open .m-title{white-space:normal;}
+.m-info{display:block;margin-top:.2rem;font-size:.66rem;color:var(--muted2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.m-info .fin{color:var(--red);font-weight:600;}
+.m-info .star{color:var(--gold);font-weight:600;}
+.m-tick{width:44px;height:40px;margin:0 .6rem 0 .5rem;flex-shrink:0;border:1px solid var(--border2) !important;border-radius:8px;font-size:1.05rem;color:var(--muted2) !important;}
+.m-tick:active{background:rgba(52,211,153,.2) !important;border-color:var(--green) !important;}
+.m-state{width:44px;margin:0 .6rem 0 .5rem;flex-shrink:0;text-align:center;font-size:1.1rem;color:var(--muted);}
+.m-row.done{background:#030406;box-shadow:inset 3px 0 0 var(--green);}
+.m-row.done .m-title{color:var(--muted);text-decoration:line-through;}
+.m-row.done img{filter:grayscale(1) brightness(.4);}
+.m-row.done .m-state{color:var(--green);font-weight:700;}
+.m-row.future{background:none;}
+.m-row.future:not(.pinned) .m-main{opacity:.6;}
+.m-more{display:flex;flex-wrap:wrap;gap:.5rem;padding:.3rem .9rem .8rem;}
+.m-more button{flex:1;min-height:44px;border:1px solid var(--border2);border-radius:8px;font-size:.8rem;font-weight:600;color:var(--muted2);white-space:nowrap;padding:0 .6rem;}
+.m-more .wide{flex-basis:40%;}
+.m-more .s1.on{border-color:var(--blue);color:var(--blue);background:rgba(56,189,248,.12);}
+.m-more .s15.on{border-color:var(--gold);color:var(--gold);background:rgba(251,191,36,.12);}
+.m-more .s27.on{border-color:var(--green);color:var(--green);background:rgba(52,211,153,.12);}
+.m-more .undo{color:var(--red);border-color:rgba(255,61,90,.4);}
+.m-more .rate,.m-more .pin.on{color:var(--gold);border-color:rgba(251,191,36,.45);}
+.m-menu{position:absolute;right:.5rem;top:3.1rem;width:min(270px,88vw);background:var(--panel2);border:1px solid var(--border2);border-radius:10px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.6);}
+.m-menu[hidden]{display:none;}
+.m-menu button{display:block;width:100%;min-height:46px;padding:0 1rem;text-align:left;font-size:.8rem;border-bottom:1px solid var(--border);}
+.m-menu .times{display:flex;justify-content:space-between;padding:.75rem 1rem;font-size:.7rem;color:var(--muted2);}
+@media(max-width:700px){
+  .toast.show{display:block;position:fixed;left:.8rem;right:.8rem;bottom:calc(.9rem + env(safe-area-inset-bottom));z-index:300;background:var(--panel2);border:1px solid var(--border2);border-radius:10px;padding:.8rem 1rem;font-size:.75rem;line-height:1.5;color:var(--text);box-shadow:0 8px 28px rgba(0,0,0,.6);}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
 </style>
 </head>
 <body>
 
-<div class="topbar">
-  <div class="brand"><div class="logo">ANIME<span>CLOCK</span></div><div class="version">v2.0.4</div></div>
+<div class="topbar desk">
+  <div class="brand"><div class="logo">ANIME<span>CLOCK</span></div><div class="version">v2.1</div></div>
   <div class="topbar-right">
     <span class="wl-count" id="wl-count">0 in watchlist</span>
     <button class="al-chip" id="al-connect-btn" onclick="connectAniList()">Connect AniList</button>
@@ -152,7 +225,7 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
   </div>
 </div>
 
-<div class="total-banner">
+<div class="total-banner desk">
   <div>
     <div class="total-label" id="total-label">Remaining This Week</div>
     <div class="total-time" id="total-disp">0<span class="unit">m</span></div>
@@ -165,7 +238,7 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
   </div>
 </div>
 
-<div class="controls">
+<div class="controls desk">
   <button class="btn btn-ghost" id="sync-btn" onclick="syncAniList()">⟳ Sync AniList</button>
   <button class="btn btn-ghost" onclick="openWLModal()" style="font-size:.68rem">↑ Import MAL</button>
   <button class="btn btn-primary" id="fetch-btn" onclick="fetchSchedule()">
@@ -177,14 +250,30 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
   <span class="status-txt" id="status"></span>
 </div>
 
-<div class="week-nav">
+<div class="week-nav desk">
   <button class="btn btn-ghost" style="padding:.32rem .7rem;font-size:.7rem" onclick="shiftWeek(-1)">← Prev</button>
   <span class="week-range" id="week-range"></span>
   <button class="btn btn-ghost" style="padding:.32rem .7rem;font-size:.7rem;display:none" id="today-btn" onclick="shiftWeek(0)">Today</button>
   <button class="btn btn-ghost" style="padding:.32rem .7rem;font-size:.7rem" onclick="shiftWeek(1)">Next →</button>
 </div>
-<div class="date-tabs" id="date-tabs"></div>
-<div class="shows" id="shows"></div>
+<div class="date-tabs desk" id="date-tabs"></div>
+<div class="shows desk" id="shows"></div>
+
+<!-- PHONE LAYOUT: same data and functions, different display -->
+<div class="mob">
+  <div class="m-head">
+    <div class="m-bar">
+      <div><div class="logo">ANIME<span>CLOCK</span></div><div class="version">v2.1</div></div>
+      <div class="m-total"><span id="m-total"></span> <small>left</small></div>
+      <button class="m-icon" id="m-menu-btn" aria-label="Menu" aria-expanded="false" onclick="toggleMenu()">⋯</button>
+    </div>
+    <div class="m-strip" id="m-strip"></div>
+    <div class="m-sub"><span id="m-range"></span><button id="m-today" onclick="shiftWeek(0)">Today</button><span id="m-status"></span></div>
+    <div class="m-menu" id="m-menu" hidden></div>
+  </div>
+  <div id="m-list"></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
 
 <!-- WATCHLIST MODAL -->
 <div class="modal-bg" id="wl-modal" style="display:none" onclick="if(event.target===this)closeWLModal()">
@@ -376,6 +465,7 @@ function updateAuthUI() {
     btn.className = 'al-chip';
     btn.title = '';
   }
+  renderMobile();
 }
 
 function checkOAuthCallback() {
@@ -930,6 +1020,7 @@ function renderShows() {
       : list.filter(s => !(hideDone && s.done)).sort((a,b) => (a.airingAt||0) - (b.airingAt||0)).map((s, i) => cardHTML(s, ds, i)).join('');
     return `<div class="day-section" id="day-${ds}"><div class="day-label${isToday?' today':''}">${label}${isToday?' <span style="font-size:.8rem;color:var(--red)">— TODAY</span>':''}</div>${content}</div>`;
   }).join('');
+  renderMobile();
 }
 
 function cardHTML(s, date, i) {
@@ -970,6 +1061,117 @@ function cardHTML(s, date, i) {
       </div>
     </div>
   </div>`;
+}
+
+// ── PHONE LAYOUT ──────────────────────────────────────────
+const dayOpen = {};  // days you folded or opened by hand; the rest fold once finished
+let openRow = null;  // the one row showing its controls, as "date:id"
+
+function dayState(ds) {
+  const list = shows[ds] || [], done = list.filter(s => s.done).length;
+  const finished = list.length > 0 && done === list.length;
+  return { list, done, finished, open: list.length > 0 && (dayOpen[ds] ?? !finished) };
+}
+function hasAiredYet(s) { return !s.airingAt || s.airingAt <= Date.now() / 1000; }
+
+function renderMobile() {
+  if (!weekDates.length) return;
+  const todayStr = dateStr(new Date());
+  document.getElementById('m-strip').innerHTML =
+    `<button class="m-icon" aria-label="Previous week" onclick="shiftWeek(-1)">‹</button>` +
+    weekDates.map(d => {
+      const ds = dateStr(d), { list, finished } = dayState(ds);
+      const pending = list.some(s => !s.done && hasAiredYet(s));
+      const cls = (finished ? ' finished' : pending ? ' pending' : '') + (ds === todayStr ? ' today' : '');
+      const mark = finished ? '✓' : pending ? '●' : list.length ? '○' : '';
+      const words = finished ? 'all watched' : pending ? 'episodes to watch' : list.length ? 'not aired yet' : 'nothing airing';
+      return `<button class="m-day${cls}" aria-label="${d.toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'long'})}, ${words}" onclick="jumpToDay('${ds}')">${DAY_NAMES[d.getDay()].slice(0,2)}<b>${mark}</b></button>`;
+    }).join('') +
+    `<button class="m-icon" aria-label="Next week" onclick="shiftWeek(1)">›</button>`;
+  document.getElementById('m-range').textContent = document.getElementById('week-range').textContent;
+  document.getElementById('m-today').style.display = weekOffset === 0 ? 'none' : '';
+
+  const connect = anilistUser ? '' : `
+    <div class="m-connect">Connect AniList to load the shows you're watching and sync your progress.
+      <button onclick="connectAniList()">Connect AniList</button></div>`;
+  document.getElementById('m-list').innerHTML = connect + weekDates.map(d => {
+    const ds = dateStr(d), { list, done, finished, open } = dayState(ds), isToday = ds === todayStr;
+    const label = d.toLocaleDateString('en-IE', {weekday:'long', day:'numeric', month:'short'});
+    const rows = !open ? '' : list
+      .filter(s => !(hideDone && s.done) || dayOpen[ds])
+      .sort((a,b) => (a.airingAt||0) - (b.airingAt||0)).map(s => rowHTML(s, ds)).join('');
+    return `<section class="m-section" id="mday-${ds}">
+      <button class="m-dayhead${isToday?' today':''}" aria-expanded="${open}" ${list.length?'':'disabled'} onclick="toggleDay('${ds}')">
+        ${label}${isToday?' · Today':''}
+        <span class="cnt${finished?' finished':''}">${list.length ? `${done}/${list.length}${finished?' ✓':''}` : 'nothing airing'}</span>
+        <span class="chev">${list.length?'›':''}</span>
+      </button>${rows}</section>`;
+  }).join('');
+}
+
+function rowHTML(s, ds) {
+  const id = s.anilistId, key = ds + ':' + id, open = openRow === key;
+  const aired = hasAiredYet(s), finale = isFinale(s), score = scoreOf(id), spd = s.speed;
+  const time = s.airingAt ? new Date(s.airingAt*1000).toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}) : '';
+  const info = [
+    esc(s.episode),
+    finale ? '<span class="fin">FINALE</span>' : '',
+    s.done && score ? `<span class="star">★ ${score/10}</span>` : '',
+    !aired ? 'airs ' + time : '',
+    !aired && !s.pinned || s.done ? '' : `${spd}× · ${Math.round(EP_MINS / spd)}m`,
+  ].filter(Boolean).join(' · ');
+  const act = s.done ? '<span class="m-state" aria-label="Watched">✓</span>'
+    : aired ? `<button class="m-tick" aria-label="Mark ${esc(s.title)} ${esc(s.episode)} watched" onclick="toggleDone('${ds}',${id})">✓</button>`
+    : `<span class="m-state" aria-hidden="true">${s.pinned ? '+' : '–'}</span>`;
+  const spdBtn = (v, c) => `<button class="${c}${spd===v?' on':''}" aria-pressed="${spd===v}" onclick="setSpd('${ds}',${id},${v})">${v}×</button>`;
+  const more = !open ? '' : `<div class="m-more">
+      ${spdBtn(1,'s1')}${spdBtn(1.5,'s15')}${spdBtn(2.7,'s27')}
+      ${s.done ? `<button class="wide undo" onclick="toggleDone('${ds}',${id})">↩ Undo watched</button>` : ''}
+      ${s.done && finale ? `<button class="wide rate" onclick="openRating(${id})">★ ${score ? 'Edit rating' : 'Rate'}</button>` : ''}
+      ${!aired && !s.done ? `<button class="wide pin${s.pinned?' on':''}" onclick="togglePin('${ds}',${id})">${s.pinned?'Remove from total':'Add to total'}</button>` : ''}
+    </div>`;
+  return `<div class="m-row${s.done?' done':''}${!aired?' future':''}${s.pinned?' pinned':''}${open?' open':''}">
+    <div class="m-line">
+      <button class="m-main" aria-expanded="${open}" onclick="toggleRow('${key}')">
+        ${s.imgUrl ? `<img src="${esc(s.imgUrl)}" alt="" loading="lazy">` : '<span class="ph"></span>'}
+        <span class="m-txt"><span class="m-title">${esc(s.title)}</span><span class="m-info">${info}</span></span>
+      </button>${act}
+    </div>${more}</div>`;
+}
+function toggleRow(key) { openRow = openRow === key ? null : key; renderMobile(); }
+function toggleDay(ds) { dayOpen[ds] = !dayState(ds).open; renderMobile(); }
+function jumpToDay(ds) {
+  const st = dayState(ds);
+  if (st.list.length && !st.open) { dayOpen[ds] = true; renderMobile(); }
+  document.getElementById('mday-' + ds).scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function toggleMenu(show = document.getElementById('m-menu').hidden) {
+  const menu = document.getElementById('m-menu');
+  const t = id => document.getElementById(id).textContent;
+  if (show) menu.innerHTML = `
+    <div class="times"><span>1× ${t('t1')}</span><span>1.5× ${t('t15')}</span><span>2.7× ${t('t27')}</span></div>
+    <button onclick="syncAniList()">⟳ Sync AniList</button>
+    <button onclick="fetchSchedule()">↓ Fetch week</button>
+    <button onclick="toggleHideDone()">${hideDone ? 'Show' : 'Hide'} watched shows</button>
+    <button onclick="openWLModal()">✎ Watchlist and MAL import</button>
+    <button onclick="resetWeek()">Reset week</button>
+    <button onclick="connectAniList()">${anilistUser ? 'Disconnect ' + esc(anilistUser.name) : 'Connect AniList'}</button>`;
+  menu.hidden = !show;
+  document.getElementById('m-menu-btn').setAttribute('aria-expanded', show);
+}
+document.addEventListener('click', e => {
+  if (!document.getElementById('m-menu').hidden && !e.target.closest('#m-menu-btn')) toggleMenu(false);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleMenu(false); });
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), msg.startsWith('⚠') ? 7000 : 3000);
 }
 
 function togglePin(date, anilistId) {
@@ -1045,7 +1247,7 @@ function updateTotals() {
     }
   }
   const fmt = m => { m=Math.round(m); if(m<60) return`${m}<span class="unit">m</span>`; const h=Math.floor(m/60),r=m%60; return`${h}<span class="unit">h</span>${r?' '+r+'<span class="unit">m</span>':''}`; };
-  document.getElementById('total-disp').innerHTML = fmt(total);
+  document.getElementById('total-disp').innerHTML = document.getElementById('m-total').innerHTML = fmt(total);
   document.getElementById('t1').textContent = Math.round(t1)+'m';
   document.getElementById('t15').textContent = Math.round(t15)+'m';
   document.getElementById('t27').textContent = Math.round(t27)+'m';
@@ -1056,9 +1258,12 @@ function setLoading(on, msg) {
   document.getElementById('spin').style.display = on ? 'inline-block' : 'none';
   document.getElementById('fetch-label').textContent = on ? 'Fetching…' : '↓ Fetch Week';
   document.getElementById('fetch-btn').disabled = on;
-  setStatus(msg || '');
+  setStatus(msg || '', !(msg || '').startsWith('⚠')); // routine sync messages don't pop up
 }
-function setStatus(msg) { document.getElementById('status').textContent = msg; }
+function setStatus(msg, quiet = false) {
+  document.getElementById('status').textContent = document.getElementById('m-status').textContent = msg;
+  if (msg && !quiet) showToast(msg);
+}
 function saveShows() { localStorage.setItem('animeShows', JSON.stringify(shows)); }
 function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function dateStr(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
