@@ -8,7 +8,7 @@ Works out how long you need to catch up on this week's anime, based on the speed
 
 - **Time left this week:** adds up every episode that has aired and you haven't watched, at the speed you've set for each show. Each episode counts as 21 minutes, which leaves out the intro and outro.
 - **Weekly schedule:** shows only the series you're watching, sorted by day and air time. You can move between weeks.
-- **Any speed:** shows start at 1×. Switch to 1.5× or 2.7× in one click, or add your own from 0.25× to 10×.
+- **Your own speeds:** shows start at 1×. Add or delete the speed buttons shown on every show, from 0.25× to 10×. The list is saved in each browser.
 - **AniList sync:** ticking an episode updates your AniList progress, and undo puts it back. Changes made on one device show up on the others.
 - **Finale ratings:** ticking a final episode asks for a score out of 10 and an optional comment.
 - **Laptop and phone layouts:** seven columns on wide screens, and a single list with finished days folded away on screens 700px wide or less.

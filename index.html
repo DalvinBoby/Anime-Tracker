@@ -141,12 +141,11 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 
 .pick{display:flex;flex-wrap:wrap;gap:.5rem;}
 .pick span{display:flex;}
-.pick button{background:var(--panel2);border:1px solid var(--border2);border-radius:7px;color:var(--muted2);font-family:var(--mono);font-size:.85rem;font-weight:600;min-height:44px;min-width:58px;padding:0 .7rem;cursor:pointer;}
-.pick button:hover{color:var(--text);border-color:var(--muted);}
-.pick button.on{color:var(--purple);border-color:var(--purple);background:rgba(167,139,250,.14);}
-.pick .has-x>button:first-child{border-radius:7px 0 0 7px;}
-.pick .has-x>button:last-child{border-radius:0 7px 7px 0;border-left:none;min-width:38px;padding:0;color:var(--muted);}
-.pick .has-x>button:last-child:hover{color:var(--red);}
+.pick span{align-items:center;background:var(--panel2);border:1px solid var(--border2);border-radius:7px;color:var(--text);font-size:.85rem;font-weight:600;min-height:44px;padding-left:.9rem;}
+.pick span.fixed{padding-right:.9rem;gap:.5rem;}
+.pick small{font-size:.62rem;font-weight:400;color:var(--muted2);}
+.pick button{background:none;border:none;color:var(--muted2);font-family:var(--mono);font-size:.85rem;width:42px;height:42px;cursor:pointer;}
+.pick button:hover{color:var(--red);}
 
 .spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:rot .55s linear infinite;flex-shrink:0;}
 @keyframes rot{to{transform:rotate(360deg);}}
@@ -230,7 +229,7 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 <body>
 
 <div class="topbar desk">
-  <div class="brand"><div class="logo">ANIME<span>CLOCK</span></div><div class="version">v2.2</div></div>
+  <div class="brand"><div class="logo">ANIME<span>CLOCK</span></div><div class="version">v2.2.1</div></div>
   <div class="topbar-right">
     <span class="wl-count" id="wl-count">0 in watchlist</span>
     <button class="al-chip" id="al-connect-btn" onclick="connectAniList()">Connect AniList</button>
@@ -255,6 +254,7 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
     <span id="fetch-label">↓ Fetch Week</span>
   </button>
   <button class="btn btn-ghost" id="hide-done-btn" onclick="toggleHideDone()">Hide Done</button>
+  <button class="btn btn-ghost" onclick="openSpeeds()">Speeds</button>
   <button class="btn btn-ghost" onclick="resetWeek()">Reset Week</button>
   <span class="status-txt" id="status"></span>
 </div>
@@ -272,7 +272,7 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 <div class="mob">
   <div class="m-head">
     <div class="m-bar">
-      <div><div class="logo">ANIME<span>CLOCK</span></div><div class="version">v2.2</div></div>
+      <div><div class="logo">ANIME<span>CLOCK</span></div><div class="version">v2.2.1</div></div>
       <div class="m-total"><span id="m-total"></span> <small>left</small></div>
       <button class="m-icon" id="m-menu-btn" aria-label="Menu" aria-expanded="false" onclick="toggleMenu()">⋯</button>
     </div>
@@ -314,20 +314,18 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
   </div>
 </div>
 
-<!-- SPEED MODAL -->
-<div class="modal-bg" id="speed-modal" style="display:none" onclick="if(event.target===this)closeSpeed()">
+<!-- SPEEDS MODAL -->
+<div class="modal-bg" id="speed-modal" style="display:none" onclick="if(event.target===this)closeSpeeds()">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="speed-title">
-    <div>
-      <div class="total-label">Watch speed</div>
-      <div class="modal-title" id="speed-title" style="line-height:1.1"></div>
-    </div>
+    <div class="modal-title" id="speed-title">Watch speeds</div>
+    <div class="modal-desc">These buttons appear on every show. New shows start at 1×.</div>
     <div class="pick" id="speed-pick"></div>
-    <form class="wl-input-row" onsubmit="event.preventDefault();useCustomSpeed()">
-      <input class="wl-text" id="speed-input" inputmode="decimal" autocomplete="off" placeholder="Custom speed, e.g. 2" aria-label="Custom speed" style="min-width:0"/>
-      <button class="btn btn-primary" type="submit" style="align-self:stretch">Use</button>
+    <form class="wl-input-row" onsubmit="event.preventDefault();addSpeed()">
+      <input class="wl-text" id="speed-input" inputmode="decimal" autocomplete="off" placeholder="New speed, e.g. 2" aria-label="New speed" style="min-width:0"/>
+      <button class="btn btn-primary" type="submit" style="align-self:stretch">Add</button>
     </form>
-    <div class="rate-msg" id="speed-msg" role="status"></div>
-    <div class="modal-btns"><button class="btn btn-ghost" onclick="closeSpeed()">Cancel</button></div>
+    <div class="modal-desc" id="speed-msg" role="status" style="min-height:1.7em"></div>
+    <div class="modal-btns"><button class="btn btn-ghost" onclick="closeSpeeds()">Done</button></div>
   </div>
 </div>
 
@@ -354,8 +352,8 @@ const EP_MINS     = 21;
 const ANILIST_URL = 'https://graphql.anilist.co';
 // Your AniList client ID, so new devices don't ask for it. It isn't a secret.
 const CLIENT_ID   = '61530';
-const DEFAULT_SPEED     = 1;
-const BASE_SPEEDS       = [1, 1.5, 2.7];  // always on every show; custom ones sit behind the + button
+const DEFAULT_SPEED     = 1;               // always in the speed list
+const STARTER_SPEEDS    = [1, 1.5, 2.7];   // the list before you change it
 const SCHEDULE_MAX_AGE  = 60 * 60 * 1000; // refetch the airing schedule after 1 hour
 const RESYNC_MIN_GAP    = 15 * 1000;      // don't resync more often than this on tab focus
 const DAY_NAMES   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -365,7 +363,6 @@ let hiddenIds    = new Set(JSON.parse(localStorage.getItem('hiddenIds')   || '[]
 let watchlist    = JSON.parse(localStorage.getItem('watchlist')    || '[]');
 let shows        = JSON.parse(localStorage.getItem('animeShows')   || '{}');
 let speedPrefs   = JSON.parse(localStorage.getItem('speedPrefs')   || '{}');
-let customSpeeds = JSON.parse(localStorage.getItem('customSpeeds') || '[]');
 let anilistToken = localStorage.getItem('anilistToken') || null;
 let anilistUser  = JSON.parse(localStorage.getItem('anilistUser')  || 'null');
 let scheduleMeta = JSON.parse(localStorage.getItem('scheduleMeta') || '{}');
@@ -1180,6 +1177,7 @@ function toggleMenu(show = document.getElementById('m-menu').hidden) {
     <button onclick="fetchSchedule()">↓ Fetch week</button>
     <button onclick="toggleHideDone()">${hideDone ? 'Show' : 'Hide'} watched shows</button>
     <button onclick="openWLModal()">✎ Watchlist and MAL import</button>
+    <button onclick="openSpeeds()">Watch speeds</button>
     <button onclick="resetWeek()">Reset week</button>
     <button onclick="connectAniList()">${anilistUser ? 'Disconnect ' + esc(anilistUser.name) : 'Connect AniList'}</button>`;
   menu.hidden = !show;
@@ -1188,7 +1186,7 @@ function toggleMenu(show = document.getElementById('m-menu').hidden) {
 document.addEventListener('click', e => {
   if (!document.getElementById('m-menu').hidden && !e.target.closest('#m-menu-btn')) toggleMenu(false);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { toggleMenu(false); closeSpeed(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { toggleMenu(false); closeSpeeds(); } });
 
 let toastTimer = null;
 function showToast(msg) {
@@ -1206,48 +1204,54 @@ function togglePin(date, anilistId) {
 // ── SPEEDS ────────────────────────────────────────────────
 function validSpeed(v) { return Number.isFinite(v) && v >= .25 && v <= 10 ? v : null; }
 function speedClass(v) { return v===1 ? 's1' : v===1.5 ? 's15' : v===2.7 ? 's27' : 'sx'; }
-// Custom speeds you saved here, plus any in use on your list (so they follow you to other devices)
-function speedInUse(v) { return malList.some(e => speedPrefs[e.anilistId] === v); }
-function allCustomSpeeds() {
-  const used = malList.map(e => speedPrefs[e.anilistId]).filter(v => validSpeed(v));
-  return [...new Set([...customSpeeds, ...used])].filter(v => !BASE_SPEEDS.includes(v)).sort((a,b) => a - b);
-}
-// The three fixed speeds, then a + that turns into the show's custom speed when it has one
-function speedButtons(s, ds, cls = '') {
-  const custom = !BASE_SPEEDS.includes(s.speed);
-  return BASE_SPEEDS.map(v => `<button class="${cls}${speedClass(v)}${s.speed===v?' on':''}" aria-pressed="${s.speed===v}" onclick="setSpd('${ds}',${s.anilistId},${v})">${v}×</button>`).join('') +
-    `<button class="${cls}sx${custom?' on':''}" title="Custom speed" aria-label="${custom ? `Custom speed ${s.speed}×, change` : 'Custom speed'}" onclick="openSpeed('${ds}',${s.anilistId})">${custom ? s.speed+'×' : '+'}</button>`;
-}
 
-let picking = null; // { date, anilistId }
-function openSpeed(date, anilistId) {
-  const s = shows[date]?.find(s => s.anilistId === anilistId);
-  if (!s) return;
-  picking = { date, anilistId };
-  document.getElementById('speed-title').textContent = s.title;
+// The speed buttons on every show, saved in this browser
+let speedList = JSON.parse(localStorage.getItem('speedList') || 'null') || firstSpeedList();
+function firstSpeedList() {
+  // Keep custom speeds added in v2.2
+  const old = JSON.parse(localStorage.getItem('customSpeeds') || '[]');
+  const used = malList.map(e => speedPrefs[e.anilistId]).filter(v => validSpeed(v));
+  return [...new Set([...STARTER_SPEEDS, ...old, ...used])].sort((a,b) => a - b);
+}
+function saveSpeedList() {
+  localStorage.setItem('speedList', JSON.stringify(speedList));
+  renderSpeedList(); renderShows(); updateTotals();
+}
+// A show whose speed isn't in the list still shows its own speed
+function speedButtons(s, ds, cls = '') {
+  const list = speedList.includes(s.speed) ? speedList : [...speedList, s.speed];
+  return list.map(v => `<button class="${cls}${speedClass(v)}${s.speed===v?' on':''}" aria-pressed="${s.speed===v}" onclick="setSpd('${ds}',${s.anilistId},${v})">${v}×</button>`).join('');
+}
+function speedMsg(msg) { document.getElementById('speed-msg').textContent = msg; }
+function openSpeeds() {
   document.getElementById('speed-input').value = '';
-  document.getElementById('speed-msg').textContent = '';
-  renderSpeedPick();
+  speedMsg('');
+  renderSpeedList();
   document.getElementById('speed-modal').style.display = 'flex';
 }
-function closeSpeed() { picking = null; document.getElementById('speed-modal').style.display = 'none'; }
-function renderSpeedPick() {
-  const now = shows[picking.date]?.find(s => s.anilistId === picking.anilistId)?.speed;
-  document.getElementById('speed-pick').innerHTML = [...BASE_SPEEDS, ...allCustomSpeeds()].sort((a,b) => a - b).map(v => {
-    const x = !BASE_SPEEDS.includes(v) && !speedInUse(v) && v !== now;
-    return `<span class="${x?'has-x':''}"><button class="${v===now?'on':''}" aria-pressed="${v===now}" onclick="pickSpeed(${v})">${v}×</button>${
-      x ? `<button aria-label="Remove ${v}×" title="Remove" onclick="removeSpeed(${v})">✕</button>` : ''}</span>`;
-  }).join('');
+function closeSpeeds() { document.getElementById('speed-modal').style.display = 'none'; }
+function renderSpeedList() {
+  document.getElementById('speed-pick').innerHTML = speedList.map(v => v === DEFAULT_SPEED
+    ? `<span class="fixed">${v}× <small>default</small></span>`
+    : `<span>${v}×<button aria-label="Delete ${v}×" title="Delete" onclick="deleteSpeed(${v})">✕</button></span>`).join('');
 }
-function pickSpeed(v) { const { date, anilistId } = picking; closeSpeed(); setSpd(date, anilistId, v); }
-function removeSpeed(v) { customSpeeds = customSpeeds.filter(c => c !== v); saveCustomSpeeds(); renderSpeedPick(); }
-function saveCustomSpeeds() { localStorage.setItem('customSpeeds', JSON.stringify(customSpeeds)); }
-function useCustomSpeed() {
-  const raw = document.getElementById('speed-input').value.trim().replace(',', '.').replace(/\s*[x×]$/i, '');
+function addSpeed() {
+  const inp = document.getElementById('speed-input');
+  const raw = inp.value.trim().replace(',', '.').replace(/\s*[x×]$/i, '');
   const v = validSpeed(raw === '' ? NaN : Math.round(Number(raw) * 100) / 100);
-  if (!v) { document.getElementById('speed-msg').textContent = 'Enter a speed between 0.25 and 10.'; return; }
-  if (!BASE_SPEEDS.includes(v) && !customSpeeds.includes(v)) { customSpeeds.push(v); saveCustomSpeeds(); }
-  pickSpeed(v);
+  if (!v) { speedMsg('Enter a speed between 0.25 and 10.'); return; }
+  if (speedList.includes(v)) { speedMsg(`${v}× is already in your list.`); return; }
+  speedList = [...speedList, v].sort((a,b) => a - b);
+  inp.value = '';
+  speedMsg(`Added ${v}× to every show.`);
+  saveSpeedList();
+}
+function deleteSpeed(v) {
+  speedList = speedList.filter(x => x !== v);
+  const using = new Set(malList.filter(e => speedPrefs[e.anilistId] === v).map(entryId));
+  for (const ds of weekDates.map(dateStr)) for (const s of shows[ds] || []) if (s.speed === v) using.add(s.anilistId);
+  speedMsg(`Deleted ${v}×.` + (using.size ? ` ${using.size} show${using.size === 1 ? ' is' : 's are'} still set to it and will keep it until you pick another speed.` : ''));
+  saveSpeedList();
 }
 
 function saveSpeedPrefs() { localStorage.setItem('speedPrefs', JSON.stringify(speedPrefs)); }
@@ -1303,7 +1307,7 @@ function resetWeek() {
 let speedTimes = []; // [speed, minutes left], for the boxes and the phone menu
 function updateTotals() {
   let total=0, count=0, done=0;
-  const bySpeed = new Map(BASE_SPEEDS.map(v => [v, 0]));
+  const bySpeed = new Map(speedList.map(v => [v, 0]));
   const nowTs    = Math.floor(Date.now() / 1000);
   const todayStr = dateStr(new Date());
   for (const ds of weekDates.map(dateStr)) {
