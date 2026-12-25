@@ -117,8 +117,21 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 .wl-section-label{font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:.2rem .3rem .4rem;}
 .modal-btns{display:flex;gap:.6rem;}
 
+.rate-btn{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.4);border-radius:4px;color:var(--gold);font-family:var(--mono);font-size:.6rem;font-weight:600;padding:.2rem .45rem;cursor:pointer;}
+.rate-btn:hover{background:rgba(251,191,36,.2);}
+.show-card.done.finale{opacity:.6;}
+.score-row{display:grid;grid-template-columns:repeat(11,1fr);gap:.3rem;}
+.score-row button{background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--muted2);font-family:var(--mono);font-size:.8rem;font-weight:600;min-height:44px;cursor:pointer;}
+.score-row button:hover:not(:disabled){border-color:var(--gold);color:var(--gold);}
+.score-row button.on{background:rgba(251,191,36,.15);border-color:var(--gold);color:var(--gold);}
+.score-row button:disabled{opacity:.35;cursor:default;}
+.score-val{font-family:var(--display);font-size:2.4rem;line-height:1;color:var(--gold);}
+.rate-msg{font-size:.68rem;color:var(--red);min-height:1em;}
+@media(max-width:560px){.score-row{grid-template-columns:repeat(6,1fr);}}
+
 .spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:rot .55s linear infinite;flex-shrink:0;}
 @keyframes rot{to{transform:rotate(360deg);}}
+@media(max-width:560px){.topbar{flex-wrap:wrap;gap:.5rem;padding:.7rem 1rem;}}
 </style>
 </head>
 <body>
@@ -134,7 +147,7 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 
 <div class="total-banner">
   <div>
-    <div class="total-label">Remaining This Week</div>
+    <div class="total-label" id="total-label">Remaining This Week</div>
     <div class="total-time" id="total-disp">0<span class="unit">m</span></div>
     <div class="total-sub" id="total-sub">Add shows to your watchlist, then fetch</div>
   </div>
@@ -150,9 +163,9 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
   <button class="btn btn-ghost" onclick="openWLModal()" style="font-size:.68rem">↑ Import MAL</button>
   <button class="btn btn-primary" id="fetch-btn" onclick="fetchSchedule()">
     <span class="spin" id="spin" style="display:none"></span>
-    <span id="fetch-label">↓ Fetch This Week</span>
+    <span id="fetch-label">↓ Fetch Week</span>
   </button>
-  <button class="btn btn-ghost" onclick="clearDone()">Clear Done</button>
+  <button class="btn btn-ghost" id="hide-done-btn" onclick="toggleHideDone()">Hide Done</button>
   <button class="btn btn-ghost" onclick="resetWeek()">Reset Week</button>
   <span class="status-txt" id="status"></span>
 </div>
@@ -196,9 +209,32 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
   </div>
 </div>
 
+<!-- RATING MODAL -->
+<div class="modal-bg" id="rate-modal" style="display:none">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rate-title">
+    <div>
+      <div class="total-label">Final episode</div>
+      <div class="modal-title" id="rate-title" style="line-height:1.1"></div>
+    </div>
+    <div class="score-val" id="rate-val"></div>
+    <div class="score-row" id="rate-scores"></div>
+    <textarea class="wl-text" id="rate-text" rows="4" style="flex:none" placeholder="What did you think? (optional)" aria-label="Your thoughts"></textarea>
+    <div class="rate-msg" id="rate-msg" role="status"></div>
+    <div class="modal-btns">
+      <button class="btn btn-primary" id="rate-save" onclick="saveRating()">Save</button>
+      <button class="btn btn-ghost" onclick="closeRating()">Not now</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const EP_MINS     = 21;
 const ANILIST_URL = 'https://graphql.anilist.co';
+// Your AniList client ID, so new devices don't ask for it. It isn't a secret.
+const CLIENT_ID   = '61530';
+const DEFAULT_SPEED     = 2.7;
+const SCHEDULE_MAX_AGE  = 60 * 60 * 1000; // refetch the airing schedule after 1 hour
+const RESYNC_MIN_GAP    = 15 * 1000;      // don't resync more often than this on tab focus
 const DAY_NAMES   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
 let malList      = JSON.parse(localStorage.getItem('malList')      || '[]');
@@ -208,6 +244,12 @@ let shows        = JSON.parse(localStorage.getItem('animeShows')   || '{}');
 let speedPrefs   = JSON.parse(localStorage.getItem('speedPrefs')   || '{}');
 let anilistToken = localStorage.getItem('anilistToken') || null;
 let anilistUser  = JSON.parse(localStorage.getItem('anilistUser')  || 'null');
+let scheduleMeta = JSON.parse(localStorage.getItem('scheduleMeta') || '{}');
+let hideDone     = localStorage.getItem('hideDone') === '1';
+let localRatings = JSON.parse(localStorage.getItem('localRatings') || '{}'); // shows not on your AniList
+let finishedList = [];        // completed AniList entries, so finales still show as done
+let refreshing   = false;
+let lastRefresh  = 0;
 let weekDates  = [];
 let weekOffset = 0;
 
@@ -239,27 +281,50 @@ function fuzzyMatch(a, b) {
 }
 function findWLMatch(title) { return watchlist.find(wt=>fuzzyMatch(title,wt))||null; }
 function findMALTitleMatch(title) {
-  return malList.find(e=>!hiddenIds.has(e.mal_id)&&fuzzyMatch(title,e.title))||null;
+  return malList.find(e=>!e.anilistId&&!hiddenIds.has(entryId(e))&&fuzzyMatch(title,e.title))||null;
 }
 
 // ── ANILIST API ───────────────────────────────────────────
+// AniList allows about 30 requests a minute and dislikes bursts, so space them out
+const REQUEST_GAP = 700;
+let nextSlot = 0;
+async function waitForSlot() {
+  const at = Math.max(Date.now(), nextSlot);
+  nextSlot = at + REQUEST_GAP;
+  if (at > Date.now()) await new Promise(r => setTimeout(r, at - Date.now()));
+}
+function unreachableMsg() {
+  if (location.protocol === 'file:') return 'Can\'t reach AniList from a file opened directly. Open the app from its web address instead.';
+  if (!navigator.onLine) return 'You\'re offline.';
+  return 'Can\'t reach AniList. It may be rate limiting you or down. Wait a minute, then try again.';
+}
 async function anilistQuery(query, variables, auth = false) {
   const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
   if (auth && anilistToken) headers['Authorization'] = `Bearer ${anilistToken}`;
+  await waitForSlot();
   const res = await fetch(ANILIST_URL, {
     method: 'POST', headers,
     body: JSON.stringify({ query, variables })
-  });
-  if (!res.ok) throw new Error(`AniList error ${res.status}`);
-  const data = await res.json();
-  if (data.errors) throw new Error(data.errors[0].message);
+  }).catch(() => { throw new Error(unreachableMsg()); });
+  const data = await res.json().catch(() => null);
+  const apiMsg = data?.errors?.[0]?.message;
+  if (auth && (res.status === 401 || /invalid token/i.test(apiMsg || ''))) {
+    clearAuth();
+    throw new Error('AniList login expired. Tap Connect AniList to log in again.');
+  }
+  if (res.status === 429) throw new Error('AniList rate limit hit. Try again in a minute.');
+  if (!res.ok || apiMsg) throw new Error(apiMsg || `AniList error ${res.status}`);
   return data.data;
 }
 
 // ── ANILIST AUTH ──────────────────────────────────────────
 function connectAniList() {
   if (anilistUser) { disconnectAniList(); return; }
-  const stored = localStorage.getItem('anilistClientId');
+  if (location.protocol === 'file:') {
+    alert('AniList login can\'t work from a file opened directly.\n\nOpen the app from its web address (GitHub Pages or http://localhost), and set that same address as the Redirect URL at anilist.co/settings/developer.');
+    return;
+  }
+  const stored = CLIENT_ID || localStorage.getItem('anilistClientId');
   const clientId = stored || prompt(
     'Steps:\n1. Go to anilist.co/settings/developer\n2. Create a client\n3. Set Redirect URL to:\n   ' +
     window.location.href.split('#')[0] +
@@ -273,11 +338,15 @@ function connectAniList() {
 
 function disconnectAniList() {
   if (!confirm('Disconnect AniList account?')) return;
+  clearAuth();
+  setStatus('Disconnected from AniList.');
+}
+
+function clearAuth() {
   anilistToken = null; anilistUser = null;
   localStorage.removeItem('anilistToken');
   localStorage.removeItem('anilistUser');
   updateAuthUI();
-  setStatus('Disconnected from AniList.');
 }
 
 async function fetchAniListUser() {
@@ -286,8 +355,7 @@ async function fetchAniListUser() {
     anilistUser = d.Viewer;
     localStorage.setItem('anilistUser', JSON.stringify(anilistUser));
     updateAuthUI();
-    setStatus(`Connected as ${anilistUser.name} — click ⟳ Sync AniList to load your list.`);
-  } catch(e) { console.warn('AniList user fetch failed:', e); }
+  } catch(e) { setStatus('⚠ ' + e.message); }
 }
 
 function updateAuthUI() {
@@ -312,54 +380,269 @@ function checkOAuthCallback() {
   anilistToken = token;
   localStorage.setItem('anilistToken', token);
   history.replaceState(null, '', window.location.pathname + window.location.search);
-  fetchAniListUser();
+  anilistUser = null;
 }
 
 // ── ANILIST SYNC ──────────────────────────────────────────
+// AniList calls that read or write your list run one at a time, in order.
+let listQueue = Promise.resolve();
+function queueList(fn) {
+  const run = listQueue.then(fn);
+  listQueue = run.catch(() => {});
+  return run;
+}
+
+// Sync button: always pulls your list and this week's schedule
 async function syncAniList() {
   if (!anilistToken || !anilistUser) { connectAniList(); return; }
-  setLoading(true, `Syncing watching list from AniList (${anilistUser.name})…`);
+  await refresh(true);
+}
+
+async function pullList() {
+  const GQL = `
+    query ($userId: Int) {
+      MediaListCollection(userId: $userId, type: ANIME, status_in: [CURRENT, COMPLETED]) {
+        lists { entries {
+          mediaId status progress notes score(format: POINT_100)
+          media { id idMal title { english romaji } coverImage { medium } episodes }
+        }}
+      }
+    }`;
+  const d = await anilistQuery(GQL, { userId: anilistUser.id }, true);
+  // Custom lists can repeat an entry, so dedupe by media ID
+  const byId = new Map(d.MediaListCollection.lists.flatMap(l => l.entries).map(e => [e.mediaId, e]));
+  const all = [...byId.values()].map(e => ({
+    anilistId:       e.mediaId,
+    mal_id:          e.media.idMal || null,
+    title:           e.media.title.english || e.media.title.romaji || '',
+    imgUrl:          e.media.coverImage?.medium || '',
+    episodesWatched: e.progress || 0,
+    totalEpisodes:   e.media.episodes || null,
+    status:          e.status,
+    notes:           e.notes || '',
+    taggedSpeed:     readSpeedTag(e.notes),
+    score:           e.score || 0,  // 0-100, 0 = not scored
+    source:          'anilist'
+  })).filter(e => e.title);
+  malList      = all.filter(e => e.status === 'CURRENT');
+  finishedList = all.filter(e => e.status === 'COMPLETED');
+  for (const e of all) if (e.taggedSpeed) speedPrefs[e.anilistId] = e.taggedSpeed;
+  saveSpeedPrefs();
+  saveMALList();
+  applyListToCards();
+  updateWLCount();
+  if (document.getElementById('wl-modal').style.display !== 'none') renderWLList();
+}
+
+// Pull the list, then the schedule if it's missing, old, or the list changed
+async function refresh(force = false) {
+  if (refreshing) return;
+  refreshing = true;
+  let problem = '';
   try {
-    const GQL = `
-      query ($userId: Int) {
-        MediaListCollection(userId: $userId, type: ANIME, status: CURRENT) {
-          lists { entries {
-            mediaId progress
-            media { id idMal title { english romaji } coverImage { medium } episodes }
-          }}
-        }
-      }`;
-    const d = await anilistQuery(GQL, { userId: anilistUser.id }, true);
-    const entries = d.MediaListCollection.lists.flatMap(l => l.entries);
-    malList = entries.map(e => ({
-      anilistId:       e.mediaId,
-      mal_id:          e.media.idMal || null,
-      title:           e.media.title.english || e.media.title.romaji || '',
-      imgUrl:          e.media.coverImage?.medium || '',
-      episodesWatched: e.progress || 0,
-      totalEpisodes:   e.media.episodes || null,
-      source:          'anilist'
-    })).filter(e => e.title);
-    saveMALList();
-    updateWLCount();
-    if (document.getElementById('wl-modal').style.display !== 'none') renderWLList();
-    setLoading(false, `Synced ${malList.length} watching from AniList`);
-  } catch(e) {
-    setLoading(false, '⚠ AniList sync failed: ' + e.message);
+    if (anilistToken && !anilistUser) await fetchAniListUser();
+    if (anilistToken && anilistUser) {
+      setLoading(true, 'Syncing with AniList…');
+      try { await queueList(pullList); }
+      catch(e) { problem = e.message; }
+    }
+    if ((malList.length || watchlist.length) && (force || scheduleStale())) {
+      const ok = await fetchSchedule();
+      if (!ok) return;
+    }
+    if (problem) setLoading(false, '⚠ ' + problem);
+    else if (anilistUser) setLoading(false, 'Synced ' + new Date().toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}));
+    if (!problem && anilistUser) uploadLocalSpeeds();
+  } finally {
+    lastRefresh = Date.now();
+    doneRefreshing();
   }
 }
 
-// ── ANILIST PROGRESS UPDATE ───────────────────────────────
-async function updateAniListProgress(anilistId, episode) {
-  if (!anilistToken) return;
-  try {
+function listSignature() {
+  return JSON.stringify([malList.map(entryId).sort(), [...hiddenIds].sort(), watchlist]);
+}
+
+// Only entries that really are on your AniList list, matched by ID
+function listEntry(anilistId) {
+  const same = e => e.source === 'anilist' && e.anilistId === anilistId;
+  return malList.find(same) || finishedList.find(same) || null;
+}
+function epNumber(s) { return parseInt(s.episode.replace('EP', '')); }
+function eachCard(anilistId, fn) {
+  for (const list of Object.values(shows))
+    for (const s of list) if (anilistId == null || s.anilistId === anilistId) fn(s);
+}
+
+// Set ✓ and speed on every saved card from AniList
+function applyListToCards(anilistId = null) {
+  eachCard(anilistId, s => {
+    const entry = listEntry(s.anilistId);
+    if (entry) s.done = entry.episodesWatched >= epNumber(s);
+    if (speedPrefs[s.anilistId]) s.speed = speedPrefs[s.anilistId];
+  });
+  saveShows(); renderDates(); renderShows(); updateTotals();
+}
+
+// ── ANILIST WRITES ────────────────────────────────────────
+// Read the live entry first, so a change made on another device isn't overwritten
+async function liveEntry(anilistId) {
+  const d = await anilistQuery(`
+    query ($userId: Int, $mediaId: Int) {
+      MediaList(userId: $userId, mediaId: $mediaId) { progress status notes score(format: POINT_100) }
+    }`, { userId: anilistUser.id, mediaId: anilistId }, true);
+  return d.MediaList;
+}
+
+const jumpedFrom = {}; // progress before a tick, so undo can go back to it
+
+async function saveProgress(anilistId, episode, watched) {
+  const live = await liveEntry(anilistId);
+  const now = live.progress || 0;
+  const key = anilistId + ':' + episode;
+  let next = now, status = live.status;
+  if (watched && now < episode) {
+    jumpedFrom[key] = now;
+    next = episode;
+  } else if (!watched && now >= episode) {
+    next = now === episode && jumpedFrom[key] != null ? jumpedFrom[key] : episode - 1;
+    delete jumpedFrom[key];
+    if (status === 'COMPLETED') status = 'CURRENT';
+  }
+  if (next !== now) {
+    const d = await anilistQuery(`
+      mutation ($mediaId: Int, $progress: Int, $status: MediaListStatus) {
+        SaveMediaListEntry(mediaId: $mediaId, progress: $progress, status: $status) { progress status }
+      }`, { mediaId: anilistId, progress: next, ...(status !== live.status ? { status } : {}) }, true);
+    next = d.SaveMediaListEntry.progress;
+  }
+  const entry = listEntry(anilistId);
+  if (entry) { entry.episodesWatched = next; saveMALList(); }
+}
+
+// Speeds live in the entry's notes as a tag, e.g. [ac:1.5]
+const SPEED_TAG = /\s*\[ac:(\d+(?:\.\d+)?)\]/g;
+function readSpeedTag(notes) {
+  const m = [...(notes || '').matchAll(SPEED_TAG)].pop();
+  const v = m ? parseFloat(m[1]) : null;
+  return [1, 1.5, 2.7].includes(v) ? v : null;
+}
+async function saveSpeedTag(anilistId, speed) {
+  const live = await liveEntry(anilistId);
+  const text = (live.notes || '').replace(SPEED_TAG, '');
+  const notes = (text ? text + ' ' : '') + `[ac:${speed}]`;
+  if (notes !== live.notes) {
     await anilistQuery(`
-      mutation ($mediaId: Int, $progress: Int) {
-        SaveMediaListEntry(mediaId: $mediaId, progress: $progress) { id progress }
-      }`, { mediaId: anilistId, progress: episode }, true);
-    const entry = malList.find(e => e.anilistId === anilistId);
-    if (entry) { entry.episodesWatched = episode; saveMALList(); }
-  } catch(e) { console.warn('Failed to update AniList progress:', e.message); }
+      mutation ($mediaId: Int, $notes: String) {
+        SaveMediaListEntry(mediaId: $mediaId, notes: $notes) { id }
+      }`, { mediaId: anilistId, notes }, true);
+  }
+  const entry = listEntry(anilistId);
+  if (entry) { entry.taggedSpeed = speed; saveMALList(); }
+}
+
+// ── RATINGS ───────────────────────────────────────────────
+// Score goes to the AniList score, thoughts go to the entry's notes.
+let rating = null; // { anilistId, synced, score (0-10), startText }
+
+function isFinale(s) { return !!s.totalEpisodes && epNumber(s) === s.totalEpisodes; }
+function canSync(anilistId) { return !!(anilistToken && anilistUser && listEntry(anilistId)); }
+function scoreOf(anilistId) { return (listEntry(anilistId) || localRatings[anilistId])?.score || 0; }
+
+async function openRating(anilistId) {
+  let title = '';
+  eachCard(anilistId, s => { title = s.title; });
+  const synced = canSync(anilistId);
+  const mine = rating = { anilistId, synced, score: scoreOf(anilistId) / 10, startText: '' };
+  const text = document.getElementById('rate-text'), save = document.getElementById('rate-save');
+  document.getElementById('rate-title').textContent = title;
+  text.value = synced ? '' : localRatings[anilistId]?.text || '';
+  setRateMsg(synced ? '' : 'Not on your AniList list, so this saves on this device only.');
+  text.disabled = save.disabled = synced;
+  renderScore();
+  document.getElementById('rate-modal').style.display = 'flex';
+  if (!synced) return;
+  try {
+    const live = await queueList(() => liveEntry(anilistId));
+    if (rating !== mine) return;
+    mine.startText = text.value = (live.notes || '').replace(SPEED_TAG, '');
+    if (!mine.touched) mine.score = (live.score || 0) / 10;
+    text.disabled = save.disabled = false;
+    renderScore();
+  } catch(e) {
+    if (rating === mine) setRateMsg('⚠ Couldn\'t load your entry: ' + e.message);
+  }
+}
+function closeRating() { rating = null; document.getElementById('rate-modal').style.display = 'none'; }
+function setRateMsg(msg) { document.getElementById('rate-msg').textContent = msg; }
+
+function renderScore() {
+  const whole = Math.floor(rating.score), half = rating.score % 1 >= .5;
+  document.getElementById('rate-val').textContent = rating.score ? `★ ${rating.score} / 10` : 'No score';
+  document.getElementById('rate-scores').innerHTML =
+    Array.from({length:10}, (_, i) => i + 1).map(n =>
+      `<button class="${n===whole?'on':''}" aria-pressed="${n===whole}" onclick="pickScore(${n})">${n}</button>`).join('') +
+    `<button class="${half?'on':''}" aria-pressed="${half}" aria-label="Add half a point" ${!whole||whole===10?'disabled':''} onclick="pickHalf()">.5</button>`;
+}
+function pickScore(n) { rating.touched = true; rating.score = Math.floor(rating.score) === n ? 0 : n; renderScore(); }
+function pickHalf()   { rating.touched = true; rating.score = Math.floor(rating.score) + (rating.score % 1 >= .5 ? 0 : .5); renderScore(); }
+
+async function saveRating() {
+  const r = rating, save = document.getElementById('rate-save');
+  const text = document.getElementById('rate-text').value.trim(), score = Math.round(r.score * 10);
+  if (!r.synced) {
+    localRatings[r.anilistId] = { score, text };
+    localStorage.setItem('localRatings', JSON.stringify(localRatings));
+  } else {
+    save.disabled = true; setRateMsg('');
+    try {
+      await queueList(async () => {
+        const vars = { mediaId: r.anilistId };
+        if (r.touched) vars.scoreRaw = score;
+        if (text !== r.startText.trim()) {
+          const tag = readSpeedTag((await liveEntry(r.anilistId)).notes); // keep the speed tag
+          vars.notes = [text, tag && `[ac:${tag}]`].filter(Boolean).join(' ');
+        }
+        if (Object.keys(vars).length === 1) return;
+        await anilistQuery(`
+          mutation ($mediaId: Int, $scoreRaw: Int, $notes: String) {
+            SaveMediaListEntry(mediaId: $mediaId, scoreRaw: $scoreRaw, notes: $notes) { id }
+          }`, vars, true);
+        const entry = listEntry(r.anilistId);
+        if (entry && r.touched) { entry.score = score; saveMALList(); }
+      });
+    } catch(e) {
+      if (rating === r) { setRateMsg('⚠ Not saved: ' + e.message); save.disabled = false; }
+      return;
+    }
+  }
+  if (rating === r) closeRating();
+  setStatus(r.synced ? 'Rating saved to AniList' : 'Rating saved on this device');
+  renderShows();
+}
+
+// Once per device: upload speeds chosen before speed sync existed
+async function uploadLocalSpeeds() {
+  if (localStorage.getItem('speedsUploaded')) return;
+  const todo = malList.filter(e => e.source === 'anilist' && !e.taggedSpeed &&
+    speedPrefs[e.anilistId] && speedPrefs[e.anilistId] !== DEFAULT_SPEED);
+  try {
+    // Ten shows per request, using the notes the sync just read
+    for (let i = 0; i < todo.length; i += 10) {
+      const batch = todo.slice(i, i + 10), vars = {};
+      batch.forEach((e, n) => {
+        vars['id' + n] = e.anilistId;
+        vars['t' + n] = (e.notes ? e.notes + ' ' : '') + `[ac:${speedPrefs[e.anilistId]}]`;
+      });
+      await queueList(() => anilistQuery(
+        `mutation (${batch.map((_, n) => `$id${n}: Int, $t${n}: String`).join(', ')}) {
+          ${batch.map((_, n) => `m${n}: SaveMediaListEntry(mediaId: $id${n}, notes: $t${n}) { id }`).join('\n')}
+        }`, vars, true));
+      for (const e of batch) e.taggedSpeed = speedPrefs[e.anilistId];
+    }
+    saveMALList();
+    localStorage.setItem('speedsUploaded', '1');
+  } catch(e) { setStatus('⚠ Some speeds not uploaded yet, will retry: ' + e.message); }
 }
 
 // ── MAL XML IMPORT ────────────────────────────────────────
@@ -393,24 +676,25 @@ function importMALXML() {
 async function fetchSchedule() {
   const activeMal = malList.filter(e => !hiddenIds.has(entryId(e)));
   if (!activeMal.length && !watchlist.length) {
-    setStatus('Import your MAL list first, or add shows manually via Watchlist.');
-    return;
+    setStatus('Connect AniList first, or add shows manually via Watchlist.');
+    return false;
   }
+  const week = weekDates; // keep this week even if you switch weeks mid-fetch
 
   // Build fast-lookup maps (by both AniList ID and MAL ID)
-  const malByAnilistId = new Map(activeMal.filter(e=>e.anilistId).map(e => [e.anilistId, e]));
+  const malByAnilistId = new Map([...finishedList.filter(e => !hiddenIds.has(entryId(e))), ...activeMal].filter(e=>e.anilistId).map(e => [e.anilistId, e]));
   const malByMalId     = new Map(activeMal.filter(e=>e.mal_id).map(e => [e.mal_id, e]));
 
-  setLoading(true, 'Querying AniList for this week\'s schedule…');
+  setLoading(true, 'Querying AniList for the schedule…');
   try {
-    const startTs = Math.floor(weekDates[0].getTime() / 1000);
-    const endTs   = Math.floor(weekDates[6].getTime() / 1000) + 86399;
+    const startTs = Math.floor(week[0].getTime() / 1000) - 1;
+    const endTs   = Math.floor(addDays(week[6], 1).getTime() / 1000);
 
     const GQL = `
-      query ($page: Int, $start: Int, $end: Int) {
+      query ($page: Int, $start: Int, $end: Int, $ids: [Int]) {
         Page(page: $page, perPage: 50) {
           pageInfo { hasNextPage }
-          airingSchedules(airingAt_greater: $start, airingAt_lesser: $end) {
+          airingSchedules(airingAt_greater: $start, airingAt_lesser: $end, mediaId_in: $ids) {
             episode
             airingAt
             media {
@@ -425,10 +709,14 @@ async function fetchSchedule() {
         }
       }`;
 
+    // Ask only for your shows when they all have AniList IDs. Titles added by hand need the full schedule.
+    const ids = watchlist.length || activeMal.some(e => !e.anilistId) ? null : [...malByAnilistId.keys()];
+    const idVars = ids && ids.length <= 300 ? { ids } : {};
+
     let page = 1, allSchedules = [], hasNext = true;
     while (hasNext) {
       setLoading(true, `Fetching schedule page ${page}…`);
-      const data = await anilistQuery(GQL, { page, start: startTs, end: endTs });
+      const data = await anilistQuery(GQL, { page, start: startTs, end: endTs, ...idVars });
       allSchedules = allSchedules.concat(data.Page.airingSchedules);
       hasNext = data.Page.pageInfo.hasNextPage;
       page++;
@@ -437,7 +725,7 @@ async function fetchSchedule() {
 
     setLoading(true, `Got ${allSchedules.length} entries — matching your list…`);
 
-    const weekStr = weekDates.map(dateStr);
+    const weekStr = week.map(dateStr);
     const newShows = {};
     weekStr.forEach(ds => newShows[ds] = []);
     let matched = 0;
@@ -472,18 +760,25 @@ async function fetchSchedule() {
         totalEpisodes,
         imgUrl,
         airingAt:      entry.airingAt,
-        speed:         speedPrefs[media.id] ?? existing?.speed ?? 2.7,
-        done:          existing?.done ?? false
+        speed:         speedPrefs[media.id] ?? existing?.speed ?? DEFAULT_SPEED,
+        pinned:        existing?.pinned ?? false,
+        done:          listEntry(media.id)
+                         ? listEntry(media.id).episodesWatched >= entry.episode
+                         : existing?.done ?? false
       });
       matched++;
     }
 
     weekStr.forEach(ds => { shows[ds] = newShows[ds]; });
+    scheduleMeta[weekStr[0]] = { ts: Date.now(), sig: listSignature() };
+    localStorage.setItem('scheduleMeta', JSON.stringify(scheduleMeta));
     saveShows(); renderDates(); renderShows(); updateTotals();
-    setLoading(false, `Found ${matched} of your shows airing this week`);
+    setLoading(false, `Found ${matched} of your shows for ${fmtDay(week[0])} – ${fmtDay(week[6])}`);
+    return true;
   } catch(e) {
     setLoading(false, '⚠ ' + e.message);
     console.error(e);
+    return false;
   }
 }
 
@@ -552,9 +847,35 @@ function initDates() {
   weekDates = Array.from({length:7}, (_, i) => addDays(base, i));
 }
 
+let lastShift = 0;
 function shiftWeek(n) {
+  // One press can register as two clicks, which skipped a week
+  if (Date.now() - lastShift < 350) return;
+  lastShift = Date.now();
   weekOffset = n === 0 ? 0 : weekOffset + n;
   initDates(); renderDates(); renderShows(); updateTotals();
+  loadWeek();
+}
+
+// Fetch the week on screen if it's missing or out of date
+let loadTimer = null, loadAgain = false;
+function loadWeek() {
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(async () => {
+    if (refreshing) { loadAgain = true; return; } // runs when the current fetch ends
+    if (!scheduleStale() || !(malList.length || watchlist.length)) return;
+    refreshing = true;
+    try { await fetchSchedule(); }
+    finally { doneRefreshing(); }
+  }, 400); // wait so flicking through weeks only fetches the one you stop on
+}
+function doneRefreshing() {
+  refreshing = false;
+  if (loadAgain) { loadAgain = false; loadWeek(); }
+}
+function scheduleStale() {
+  const meta = scheduleMeta[dateStr(weekDates[0])];
+  return !meta || Date.now() - meta.ts > SCHEDULE_MAX_AGE || meta.sig !== listSignature();
 }
 
 function renderDates() {
@@ -578,6 +899,7 @@ function renderDates() {
     : `${weekOffset} weeks ahead`;
   const rangeEl = document.getElementById('week-range');
   rangeEl.textContent = `${label} · ${fmt(weekDates[0])} – ${fmt(weekDates[6])}`;
+  document.getElementById('total-label').textContent = weekOffset === 0 ? 'Remaining This Week' : 'Remaining · ' + label;
   rangeEl.className = 'week-range' + (weekOffset === 0 ? ' current' : '');
   document.getElementById('today-btn').style.display = weekOffset === 0 ? 'none' : '';
 }
@@ -598,7 +920,7 @@ function renderShows() {
     const isToday = ds === todayStr;
     const content = (!list || !list.length)
       ? `<div class="empty">No watched shows airing.<br>Add titles to your watchlist and hit Fetch.</div>`
-      : [...list].sort((a,b) => (a.airingAt||0) - (b.airingAt||0)).map((s, i) => cardHTML(s, ds, i)).join('');
+      : list.filter(s => !(hideDone && s.done)).sort((a,b) => (a.airingAt||0) - (b.airingAt||0)).map((s, i) => cardHTML(s, ds, i)).join('');
     return `<div class="day-section" id="day-${ds}"><div class="day-label${isToday?' today':''}">${label}${isToday?' <span style="font-size:.8rem;color:var(--red)">— TODAY</span>':''}</div>${content}</div>`;
   }).join('');
 }
@@ -606,8 +928,7 @@ function renderShows() {
 function cardHTML(s, date, i) {
   const nowTs = Math.floor(Date.now() / 1000);
   const isFuture = s.airingAt && s.airingAt > nowTs;
-  const epNum  = parseInt(s.episode.replace('EP',''));
-  const isFinale = s.totalEpisodes && epNum === s.totalEpisodes;
+  const finale = isFinale(s), score = scoreOf(s.anilistId);
   const spd = s.speed, adj = Math.round(EP_MINS / spd);
   const sc = spd===1?'s1':spd===1.5?'s15':'s27';
   const airTime = s.airingAt ? new Date(s.airingAt*1000).toLocaleTimeString('en-IE',{hour:'2-digit',minute:'2-digit'}) : '';
@@ -615,7 +936,7 @@ function cardHTML(s, date, i) {
     ? `<img class="show-img" src="${esc(s.imgUrl)}" loading="lazy" onerror="this.className='show-img-ph'">`
     : `<div class="show-img-ph"></div>`;
   return `
-  <div class="show-card${s.done?' done':''}${isFuture?' future':''}">
+  <div class="show-card${s.done?' done':''}${finale?' finale':''}${isFuture?' future':''}">
     ${img}
     <div class="show-info">
       <div class="show-title" title="${esc(s.title)}">${esc(s.title)}</div>
@@ -623,7 +944,7 @@ function cardHTML(s, date, i) {
         <span class="ep-badge">${esc(s.episode)}</span>
         <span class="min-badge">21 min</span>
         ${airTime?`<span class="air-time">${airTime}</span>`:''}
-        ${isFinale?`<span class="finale-badge">FINALE</span>`:''}
+        ${finale?`<span class="finale-badge">FINALE</span>`:''}
         ${s.done?'<span style="color:var(--green);font-size:.55rem">✓</span>':''}
       </div>
       <div class="show-controls">
@@ -637,6 +958,7 @@ function cardHTML(s, date, i) {
           ? `<button class="pin-btn${s.pinned?' on':''}" onclick="togglePin('${date}',${s.anilistId||0})">${s.pinned?'✕ remove':'+ total'}</button>`
           : `<button class="done-btn" onclick="toggleDone('${date}',${s.anilistId})">${s.done?'↩':'✓'}</button>`
         }
+        ${finale && s.done ? `<button class="rate-btn" onclick="openRating(${s.anilistId})">★ ${score ? score/10 : 'Rate'}</button>` : ''}
       </div>
     </div>
   </div>`;
@@ -646,25 +968,48 @@ function togglePin(date, anilistId) {
   const s = shows[date]?.find(s => s.anilistId === anilistId);
   if (s) { s.pinned = !s.pinned; saveShows(); renderShows(); updateTotals(); }
 }
-function setSpd(date, anilistId, speed) {
+function saveSpeedPrefs() { localStorage.setItem('speedPrefs', JSON.stringify(speedPrefs)); }
+async function setSpd(date, anilistId, speed) {
   speedPrefs[anilistId] = speed;
-  localStorage.setItem('speedPrefs', JSON.stringify(speedPrefs));
-  const s = shows[date]?.find(s => s.anilistId === anilistId);
-  if (s) { s.speed = speed; saveShows(); renderShows(); updateTotals(); }
+  saveSpeedPrefs();
+  eachCard(anilistId, s => { s.speed = speed; });
+  saveShows(); renderShows(); updateTotals();
+  if (!anilistToken || !anilistUser || !listEntry(anilistId)) return;
+  try { await queueList(() => saveSpeedTag(anilistId, speed)); }
+  catch(e) { setStatus('⚠ Speed saved on this device only: ' + e.message); }
 }
-function toggleDone(date, anilistId) {
+async function toggleDone(date, anilistId) {
   const s = shows[date]?.find(s => s.anilistId === anilistId);
   if (!s) return;
-  s.done = !s.done;
-  saveShows(); renderShows(); updateTotals();
-  if (s.done) {
-    const ep = parseInt(s.episode.replace('EP', ''));
-    if (!isNaN(ep)) updateAniListProgress(anilistId, ep);
-  }
-}
-function clearDone() {
-  for (const d in shows) shows[d] = shows[d].filter(s => !s.done);
+  const ep = epNumber(s), watched = !s.done, entry = listEntry(anilistId);
+  const synced = anilistToken && anilistUser && entry;
+  if (synced && !watched && entry.episodesWatched > ep &&
+      !confirm(`AniList has you on episode ${entry.episodesWatched}. Undoing episode ${ep} sets you back to ${ep - 1}. Continue?`)) return;
+  s.done = watched;
   saveShows(); renderDates(); renderShows(); updateTotals();
+  if (!synced) {
+    if (anilistUser) setStatus('Saved on this device only. This show isn\'t on your AniList watching list.');
+    if (watched && isFinale(s) && !scoreOf(anilistId)) openRating(anilistId);
+    return;
+  }
+  let saved = false;
+  try {
+    await queueList(() => saveProgress(anilistId, ep, watched));
+    saved = true;
+    setStatus(`${watched ? '✓ Saved' : '↩ Undone'} on AniList: ${s.title} EP${ep}`);
+  } catch(e) {
+    setStatus('⚠ Not saved to AniList: ' + e.message);
+  }
+  applyListToCards(anilistId); // success or failure, show what AniList has
+  if (saved && watched && isFinale(s) && !scoreOf(anilistId)) openRating(anilistId);
+}
+function toggleHideDone() {
+  hideDone = !hideDone;
+  localStorage.setItem('hideDone', hideDone ? '1' : '0');
+  updateHideDoneBtn(); renderShows();
+}
+function updateHideDoneBtn() {
+  document.getElementById('hide-done-btn').textContent = hideDone ? 'Show Done' : 'Hide Done';
 }
 function resetWeek() {
   if (!confirm('Clear all fetched shows for this week?')) return;
@@ -677,8 +1022,8 @@ function updateTotals() {
   let total=0, t1=0, t15=0, t27=0, count=0, done=0;
   const nowTs    = Math.floor(Date.now() / 1000);
   const todayStr = dateStr(new Date());
-  for (const [ds, list] of Object.entries(shows)) {
-    for (const s of list) {
+  for (const ds of weekDates.map(dateStr)) {
+    for (const s of shows[ds] || []) {
       count++;
       if (s.done) { done++; continue; }
       // Skip if not yet aired — use exact timestamp if available, else fall back to date
@@ -701,7 +1046,7 @@ function updateTotals() {
 
 function setLoading(on, msg) {
   document.getElementById('spin').style.display = on ? 'inline-block' : 'none';
-  document.getElementById('fetch-label').textContent = on ? 'Fetching…' : '↓ Fetch This Week';
+  document.getElementById('fetch-label').textContent = on ? 'Fetching…' : '↓ Fetch Week';
   document.getElementById('fetch-btn').disabled = on;
   setStatus(msg || '');
 }
@@ -709,6 +1054,7 @@ function setStatus(msg) { document.getElementById('status').textContent = msg; }
 function saveShows() { localStorage.setItem('animeShows', JSON.stringify(shows)); }
 function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function dateStr(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function fmtDay(d) { return d.toLocaleDateString('en-IE', {day:'numeric', month:'short'}); }
 function addDays(d,n) { const r=new Date(d); r.setDate(r.getDate()+n); return r; }
 function getMondayOf(d) { const day=d.getDay(),diff=(day===0?-6:1-day),m=new Date(d); m.setDate(m.getDate()+diff); m.setHours(0,0,0,0); return m; }
 
@@ -720,6 +1066,15 @@ renderDates();
 renderShows();
 updateTotals();
 updateWLCount();
+updateHideDoneBtn();
+refresh();
+
+// Coming back to the tab: pick up anything changed on another device
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || Date.now() - lastRefresh < RESYNC_MIN_GAP) return;
+  initDates(); renderDates(); renderShows(); updateTotals();
+  refresh();
+});
 </script>
 </body>
 </html>
