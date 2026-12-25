@@ -70,8 +70,14 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 .show-card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:.6rem .65rem;margin-bottom:.4rem;display:grid;grid-template-columns:38px 1fr;gap:.5rem;align-items:start;transition:opacity .25s,border-color .2s;animation:popIn .18s ease;}
 .show-card.future{background:linear-gradient(135deg,rgba(15,17,24,.25) 0%,rgba(20,23,33,.15) 100%);border-color:rgba(31,41,55,.3);border-style:dashed;opacity:.55;}
 .show-card.future .show-title{color:var(--muted);}
-.show-card.done{opacity:.32;}
-.show-card.done .show-title{text-decoration:line-through;}
+.poster{position:relative;width:38px;height:54px;}
+/* Watched: near-black card, dark grey poster with a green tick */
+.show-card.done{background:#030406;border:1px solid #12161f;border-left:3px solid var(--green);opacity:1;}
+.show-card.done .show-title{color:var(--muted);text-decoration:line-through;}
+.show-card.done .poster>*{filter:grayscale(1) brightness(.35);}
+.show-card.done .poster::after{content:'✓';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--green);font-size:1.5rem;font-weight:700;}
+.show-card.done .ep-badge,.show-card.done .min-badge,.show-card.done .air-time,.show-card.done .spd-btns,.show-card.done .adj-time{opacity:.35;}
+.watched-badge{color:var(--green);background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.35);border-radius:3px;padding:1px 5px;font-size:.52rem;font-weight:700;letter-spacing:.05em;}
 @keyframes popIn{from{opacity:0;transform:translateX(-4px);}to{opacity:1;transform:none;}}
 .show-img{width:38px;height:54px;object-fit:cover;border-radius:4px;background:var(--panel2);flex-shrink:0;}
 .show-img-ph{width:38px;height:54px;border-radius:4px;background:var(--panel2);border:1px solid var(--border);flex-shrink:0;}
@@ -120,7 +126,6 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 
 .rate-btn{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.4);border-radius:4px;color:var(--gold);font-family:var(--mono);font-size:.6rem;font-weight:600;padding:.2rem .45rem;cursor:pointer;}
 .rate-btn:hover{background:rgba(251,191,36,.2);}
-.show-card.done.finale{opacity:.6;}
 .score-row{display:grid;grid-template-columns:repeat(11,1fr);gap:.3rem;}
 .score-row button{background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--muted2);font-family:var(--mono);font-size:.8rem;font-weight:600;min-height:44px;cursor:pointer;}
 .score-row button:hover:not(:disabled){border-color:var(--gold);color:var(--gold);}
@@ -138,7 +143,7 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 <body>
 
 <div class="topbar">
-  <div class="brand"><div class="logo">ANIME<span>CLOCK</span></div><div class="version">v2.0</div></div>
+  <div class="brand"><div class="logo">ANIME<span>CLOCK</span></div><div class="version">v2.1</div></div>
   <div class="topbar-right">
     <span class="wl-count" id="wl-count">0 in watchlist</span>
     <button class="al-chip" id="al-connect-btn" onclick="connectAniList()">Connect AniList</button>
@@ -938,7 +943,7 @@ function cardHTML(s, date, i) {
     : `<div class="show-img-ph"></div>`;
   return `
   <div class="show-card${s.done?' done':''}${finale?' finale':''}${isFuture?' future':''}">
-    ${img}
+    <div class="poster">${img}</div>
     <div class="show-info">
       <div class="show-title" title="${esc(s.title)}">${esc(s.title)}</div>
       <div class="show-meta">
@@ -946,7 +951,7 @@ function cardHTML(s, date, i) {
         <span class="min-badge">21 min</span>
         ${airTime?`<span class="air-time">${airTime}</span>`:''}
         ${finale?`<span class="finale-badge">FINALE</span>`:''}
-        ${s.done?'<span style="color:var(--green);font-size:.55rem">✓</span>':''}
+        ${s.done?'<span class="watched-badge">WATCHED</span>':''}
       </div>
       <div class="show-controls">
         <div class="spd-btns">
