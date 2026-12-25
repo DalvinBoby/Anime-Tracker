@@ -123,8 +123,10 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 .wl-section-label{font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:.2rem .3rem .4rem;}
 .modal-btns{display:flex;gap:.6rem;}
 
-.rate-btn{display:block;width:38px;margin-top:.35rem;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.4);border-radius:4px;color:var(--gold);font-family:var(--mono);font-size:.53rem;font-weight:600;line-height:1;padding:.38rem 0;text-align:center;white-space:nowrap;cursor:pointer;}
-.rate-btn:hover{background:rgba(251,191,36,.2);}
+.poster-col{position:relative;width:38px;height:54px;}
+.rate-btn{position:absolute;left:0;right:0;bottom:0;height:19px;background:#1d1606;border:1px solid rgba(251,191,36,.5);border-radius:0 0 4px 4px;color:var(--gold);font-family:var(--mono);font-size:.53rem;font-weight:600;line-height:1;padding:0;text-align:center;white-space:nowrap;cursor:pointer;}
+.show-card.done.finale .poster::after{bottom:19px;}
+.rate-btn:hover{background:#3a2c0a;}
 .score-row{display:grid;grid-template-columns:repeat(11,1fr);gap:.3rem;}
 .score-row button{background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--muted2);font-family:var(--mono);font-size:.8rem;font-weight:600;min-height:44px;cursor:pointer;}
 .score-row button:hover:not(:disabled){border-color:var(--gold);color:var(--gold);}
@@ -142,7 +144,7 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 <body>
 
 <div class="topbar">
-  <div class="brand"><div class="logo">ANIME<span>CLOCK</span></div><div class="version">v2.0.3</div></div>
+  <div class="brand"><div class="logo">ANIME<span>CLOCK</span></div><div class="version">v2.0.4</div></div>
   <div class="topbar-right">
     <span class="wl-count" id="wl-count">0 in watchlist</span>
     <button class="al-chip" id="al-connect-btn" onclick="connectAniList()">Connect AniList</button>
